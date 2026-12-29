@@ -1,12 +1,28 @@
 // Adapter for the original app's document and collection interface.
 async function openLocalStore(seed) {
+  const shared=!!document.querySelector('meta[name="gp-store"]');
+  const versions={};
+  if(shared){
+    const info=document.createElement('div');
+    info.className='w mut sm';
+    info.textContent='Kho chung PostgreSQL · Ai có đường dẫn cũng xem và sửa được. Không nhập dữ liệu mật.';
+    document.querySelector('#top').after(info);
+  }
   async function request(changes) {
+    const body=JSON.stringify(shared?{changes,versions:Object.fromEntries(changes.map(([path])=>[path,versions[path]||0]))}:changes);
     const response=await fetch('/api/gpta-projects', {
       method:'POST', headers:{'X-BKL':'documents','Content-Type':'application/json'},
-      body:JSON.stringify(changes), keepalive:changes.length>0&&JSON.stringify(changes).length<12000
+      body, keepalive:changes.length>0&&body.length<12000
     });
-    if(!response.ok) throw Error('Không kết nối được kho dữ liệu trên máy');
-    return response.json();
+    if(response.status===409){
+      const message='Dữ liệu đã được sửa ở cửa sổ khác. Chưa lưu thay đổi này. Tải lại trang để xem bản mới.';
+      window.alert(message);throw Error(message);
+    }
+    if(!response.ok) throw Error('Không lưu được dữ liệu. Kiểm tra kết nối và nội dung.');
+    const result=await response.json();
+    if(!shared)return result;
+    Object.assign(versions,result.versions);
+    return result.data;
   }
   const docs=new Map(), subs=new Set();
   function merge(a,b) {
@@ -34,7 +50,7 @@ async function openLocalStore(seed) {
   update(await request([]));
   let queue=[],scheduled=false;
   const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('gpta-skp-local-v1'):null;
-  if(channel)channel.onmessage=e=>update(e.data);
+  if(channel&&!shared)channel.onmessage=e=>update(e.data);
   async function flush(){
     const batch=queue;queue=[];scheduled=false;
     try {
@@ -50,7 +66,7 @@ async function openLocalStore(seed) {
     });
   }
   return {
-    local:true,
+    local:!shared,
     doc(path){return {set:v=>save(path,v),update:v=>save(path,v),delete:()=>save(path,null),
       onSnapshot:cb=>subscribe(path,()=>cb(snapshot(path)))}},
     collection(path){

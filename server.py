@@ -60,7 +60,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Length',str(body.stat().st_size if file else len(body)))
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
-        self.send_header('Cross-Origin-Resource-Policy','same-origin')
+        if not isinstance(self,Reader): self.send_header('Cross-Origin-Resource-Policy','same-origin')
         self.send_header('X-Frame-Options','SAMEORIGIN' if file and body.parent==ROOT/'master' else 'DENY')
         self.end_headers()
         if file:
@@ -128,7 +128,40 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError,ConnectionResetError): pass
         finally: LOCK.release()
 
-if __name__=='__main__':
+class Reader(Handler):
+    """Loopback only. Never expose local projects, documents or the sample file."""
+    def allowed(self):
+        return (self.path=='/api/skp' and self.headers.get('Host')==f'{HOST}:{PORT}'
+                and self.headers.get('Origin')==ORIGIN)
+
+    def end_headers(self):
+        if self.allowed():
+            self.send_header('Access-Control-Allow-Origin',ORIGIN)
+            self.send_header('Cross-Origin-Resource-Policy','cross-origin')
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        if not self.allowed(): return self.reply(403,'Origin')
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Methods','POST')
+        self.send_header('Access-Control-Allow-Headers','X-BKL,X-Scene,Content-Type')
+        self.send_header('Access-Control-Allow-Private-Network','true')
+        self.end_headers()
+
+    def do_GET(self):
+        self.reply(404,'SKP only')
+
+    def do_POST(self):
+        if not self.allowed(): return self.reply(403,'Origin')
+        super().do_POST()
+
+
+if __name__=='__main__' and '--reader' in sys.argv:
+    PORT=8769
+    ORIGIN='https://bkl.giaphucorp.vn'
+    print('GP-TA | Doc SKP cho',ORIGIN,'| Giu cua so nay mo.')
+    ThreadingHTTPServer((HOST,PORT),Reader).serve_forever()
+elif __name__=='__main__':
     url=ORIGIN+'/#boc-khoi-luong'
     try: server=ThreadingHTTPServer((HOST,PORT),Handler)
     except OSError:

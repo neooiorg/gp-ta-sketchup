@@ -1,0 +1,58 @@
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bkl
+      POSTGRES_DB: bkl
+      POSTGRES_PASSWORD_FILE: /run/bkl/password
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if ! test -s /run/bkl/password; then
+          test ! -s "$$PGDATA/PG_VERSION"
+          umask 077
+          head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > /run/bkl/password.new
+          test "$$(wc -c < /run/bkl/password.new)" -eq 64
+          chmod 0444 /run/bkl/password.new
+          mv /run/bkl/password.new /run/bkl/password
+        fi
+        exec docker-entrypoint.sh postgres
+    networks: [private]
+    volumes:
+      - data:/var/lib/postgresql/data
+      - credentials:/run/bkl
+    healthcheck:
+      test: ["CMD","pg_isready","-h","127.0.0.1","-U","bkl","-d","bkl"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      PGHOST: database
+      PGUSER: bkl
+      PGDATABASE: bkl
+      PGPASSWORD_FILE: /run/bkl/password
+      PUBLIC_ORIGIN: https://bkl.giaphucorp.vn
+    volumes:
+      - credentials:/run/bkl:ro
+    networks: [private, default]
+    expose: ["8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+      start_period: 20s
+networks:
+  private:
+    internal: true
+volumes:
+  data:
+  credentials:

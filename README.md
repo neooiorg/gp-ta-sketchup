@@ -15,6 +15,14 @@ py -3 -m pip install -r requirements.txt
 
 Mở [Bóc khối lượng](http://127.0.0.1:8768/#boc-khoi-luong) nếu trình duyệt chưa tự mở. Để xem log khi khởi động, chạy `py -3 server.py` thay cho `start.cmd`.
 
+## Bản web dùng chung trên Dokploy
+
+Compose chạy dịch vụ web cổng 8000 và PostgreSQL 17 trên mạng riêng. Gắn HTTPS cho bkl.giaphucorp.vn vào web. Web chỉ khởi động khi tạo hoặc kiểm tra bảng thành công. Kiểm tra kết nối thật qua /api/health. Các volume data và credentials cần được giữ khi triển khai lại. Sao lưu ngoài máy chủ bằng pg_dump -U bkl -d bkl -Fc trong dịch vụ database và kiểm tra khôi phục trên cơ sở dữ liệu riêng.
+
+Bất kỳ ai truy cập được trang đều có thể xem, sửa và xóa dữ liệu chung. Chỉ nhập dữ liệu được phép công khai. Mọi thay đổi công trình, giá và định mức ghi vào documents. Bảng history giữ tối đa 30 phiên bản trước cho mỗi đường dẫn. Khi có xung đột, tải lại trang trước khi cập nhật. Cơ sở dữ liệu web độc lập với SQLite cục bộ.
+
+Để đọc SKP, tải /reader.zip từ trang Mô hình 3D, giải nén trên máy Windows có SketchUp và Python 3, chạy Doc-SKP.cmd và cho phép trình duyệt kết nối cục bộ. Trình đọc chỉ lắng nghe tại 127.0.0.1 cổng 8769, chỉ nhận yêu cầu đọc tệp từ tên miền đã cấu hình. Giữ cửa sổ này mở khi nhập SKP. Tệp gốc và hình học 3D nằm trên máy người dùng. Mở lại tệp khi cần xem 3D ở phiên mới.
+
 ## Dùng lần đầu
 
 1. Tạo công trình. Có thể để khu vực mặc định khi nhập mô hình AISu nhiều tầng.

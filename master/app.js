@@ -287,7 +287,7 @@ async function moKho() {
     db={doc:path=>store.doc('gpta/'+path),collection:name=>store.collection('gpta/'+name)};
     Projects.connect(store);clearTimeout(cham);
     if (!db) return baoKho('Chưa nối được kho dữ liệu chung. Phần sửa ở lần mở này chỉ giữ trên trang, không lưu lại.');
-    baoKho('');uid='local';
+    baoKho('');uid=store.local?'local':'shared';
     for (const c of Object.keys(K)) db.collection(c).onSnapshot(s => { const m = {}; s.docs.forEach(d => { const x = JSON.parse(JSON.stringify(d.data())); m[d.id] = c === 'dm' ? chuanDM(x) : x; }); if (JSON.stringify(m) === JSON.stringify(K[c])) return; K[c] = m; doi(); }, () => baoKho('Mất kết nối kho dữ liệu chung. Tải lại trang để nối lại.'));
   } catch { clearTimeout(cham); db = null; baoKho('Chưa nối được kho dữ liệu chung. Phần sửa ở lần mở này chỉ giữ trên trang, không lưu lại.'); }
 }

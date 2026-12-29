@@ -34,6 +34,11 @@ root.innerHTML=`
 <div id="other3"></div>`;
 
 const stage=$('.stage'), panel=$('.panel'), pick=$('#fileSKP'), chooser=$('#sceneSKP');
+const online=!!document.querySelector('meta[name="gp-store"]');
+if(online){
+  $('#example').hidden=true;
+  $('.workspace').insertAdjacentHTML('beforebegin','<p class="sm mut">Để nhập SKP, mở Doc-SKP.cmd trên máy Windows có SketchUp và Python 3 rồi cho phép trình duyệt kết nối máy cục bộ. Mô hình được đọc tại máy, chỉ lưu bảng bóc lên web. <a href="/reader.zip">Tải trình đọc SKP</a> · Giải nén trước khi chạy.</p>');
+}
 const original=panel.innerHTML;
 let renderer,camera,controls,model,selection,source,index=-1,edges=true,busy=null;
 const scene=new T.Scene(), bounds=new T.Box3(), pointer=new T.Vector2();
@@ -191,7 +196,7 @@ window.doiDuAnSKP=pid=>{
   $('.tags').replaceChildren();
 };
 async function readScene(file,i,signal){
-  const res=await fetch(file?'/api/skp':'/api/lau-1',{method:'POST',headers:{'X-BKL':'skp','X-Scene':String(i)},body:file||null,signal});
+  const res=await fetch(online?'http://127.0.0.1:8769/api/skp':file?'/api/skp':'/api/lau-1',{method:'POST',headers:{'X-BKL':'skp','X-Scene':String(i)},body:file||null,signal});
   if(!res.ok)throw Error([400,404,408,413,422,429].includes(res.status)&&res.headers.get('Content-Type')?.startsWith('text/plain')?await res.text():'Mở ứng dụng bằng start.cmd để xem SKP trên máy.');
   const data=await res.arrayBuffer(),len=new DataView(data).getUint32(0,true);
   const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,len)));
@@ -262,7 +267,7 @@ async function load(file,sceneIndex=-1,auto=false){
     }
   }catch(err){
     if(busy!==job)return;
-    msg(err instanceof TypeError?'Không kết nối được trình đọc. Hãy chạy lại start.cmd.':err.message);
+    msg(err instanceof TypeError?(online?'Hãy mở Doc-SKP.cmd và cho phép kết nối mạng cục bộ, sau đó chọn lại tệp.':'Không kết nối được trình đọc. Hãy chạy lại start.cmd.'):err.message);
     console.warn(err);
   }finally{
     if(busy!==job)return;
@@ -297,7 +302,7 @@ for(const evt of ['dragover','dragleave','drop'])root.addEventListener(evt,e=>{
   if(evt==='drop'&&e.dataTransfer.files.length)window.openSKP(e.dataTransfer.files[0]);
 });
 window.hienLauAISu=i=>{
-  if(!requested&&!busy&&!measured){requested=true;load(null,i??1)}
+  if(!online&&!requested&&!busy&&!measured){requested=true;load(null,i??1)}
 };
 if(new URLSearchParams(location.search).has('lau1'))window.hienLauAISu(1);
 else if(!root.hidden&&window.canhDuAnAISu?.()!=null)window.hienLauAISu(window.canhDuAnAISu());
