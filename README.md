@@ -17,9 +17,9 @@ Mở [Bóc khối lượng](http://127.0.0.1:8768/#boc-khoi-luong) nếu trình 
 
 ## Dùng lần đầu
 
-1. Tạo công trình và khai báo từng tầng hoặc khu vực.
+1. Tạo công trình. Có thể để khu vực mặc định khi nhập mô hình AISu nhiều tầng.
 2. Vào **Mô hình 3D** và chọn tệp SKP, tối đa 200 MB. Bóc tự động cần các thuộc tính AISu mà trình đọc hỗ trợ. Nút **Mở lầu 1 AISu** chỉ hoạt động khi có tệp riêng `Lau-1-AISu.skp` trong thư mục cha của repo.
-3. Kiểm tra các dòng ở **Bóc khối lượng**, đặc biệt là tầng, quy cách, kích thước, ô mở và mẫu cần xác nhận. Với tệp nhiều tầng, kiểm tra lại khu vực được gán cho từng dòng.
+3. Kiểm tra các dòng ở **Bóc khối lượng**, đặc biệt là tầng, quy cách, kích thước, ô mở và mẫu cần xác nhận. App tự thêm tầng có cấu kiện theo nhãn AISu. Các cửa thiếu nhãn được xếp theo cao độ nếu có. Kiểm tra các dòng ghi “Tầng theo cao độ” và “Tầng dự phòng”. Chọn tầng và giai đoạn để lọc số tiền và xuất Excel. Bộ lọc hiển thị 3D độc lập với bảng bóc.
 4. Mở một dòng để xem công thức và nguồn lực thiếu giá. Tổng tạm tính loại trừ các dòng thiếu giá hoặc chưa xác nhận mẫu. Xem thêm [hướng dẫn sử dụng](HUONG-DAN.txt).
 
 ## Dữ liệu

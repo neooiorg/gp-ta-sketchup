@@ -32,7 +32,7 @@ def items(obj, kind, owner='SUEntities'):
     check(getattr(su,owner+'Get'+kind)(obj,*extra,n,buf,addr(n)))
     for i in range(n.value): yield Ref(buf[i])
 
-def name(fn,obj):
+def name(fn,obj,limit=240):
     s=Ref()
     check(su.SUStringCreate(addr(s)))
     try:
@@ -41,7 +41,7 @@ def name(fn,obj):
         check(su.SUStringGetUTF8Length(s,addr(n)))
         buf=C.create_string_buffer(n.value+1)
         check(su.SUStringGetUTF8(s,N(len(buf)),buf,addr(n)))
-        return buf.value.decode('utf8','replace')[:240]
+        return buf.value.decode('utf8','replace')[:limit]
     finally: su.SUStringRelease(addr(s))
 
 def flag(fn,obj):
@@ -93,7 +93,7 @@ def triangles(face):
         return np.ctypeslib.as_array(verts)[np.ctypeslib.as_array(ids)]
     finally: su.SUMeshHelperRelease(addr(helper))
 
-def value(d,key):
+def value(d,key,limit=240):
     v=Ref()
     check(su.SUTypedValueCreate(addr(v)))
     try:
@@ -103,14 +103,14 @@ def value(d,key):
         for f,t in [(su.SUTypedValueGetDouble,C.c_double),(su.SUTypedValueGetInt32,C.c_int)]:
             num=t()
             if not f(v,addr(num)): return num.value
-        return name(su.SUTypedValueGetString,v)
+        return name(su.SUTypedValueGetString,v,limit)
     finally: su.SUTypedValueRelease(addr(v))
 
 def bim(obj):
     for d in items(obj,'AttributeDictionaries','SUEntity'):
         if name(su.SUAttributeDictionaryGetName,d)!='AISuBuild':continue
         result={}
-        for k in 'type width height length thickness b d area rc_vol steps riser tread cg_w_phubi cg_h_phubi cnk_w_phubi cnk_h_phubi cnk_nhom'.split():
+        for k in 'type level_id level base_z top_z h width height length thickness b d area rc_vol steps riser tread cg_w_phubi cg_h_phubi cnk_w_phubi cnk_h_phubi cnk_nhom'.split():
             v=value(d,k)
             if v is not None: result[k]=v
         params=value(d,'cg_params_json')
@@ -120,12 +120,36 @@ def bim(obj):
         return result
     return {}
 
+def layout(model):
+    if not hasattr(su,'SUModelGetNumAttributeDictionaries'): return []
+    for d in items(model,'AttributeDictionaries','SUModel'):
+        if name(su.SUAttributeDictionaryGetName,d)!='AISuLayout_Sets2': continue
+        try:
+            data=json.loads(value(d,'json',1_000_000))
+            active=next(s for s in data['sets'] if s['id']==data['current'])
+            above=below=float(active.get('base',0))
+            result=[]
+            for level in active['levels']:
+                height=float(level['height'])
+                if level.get('under'):
+                    below-=height
+                    z=below
+                else:
+                    z=above
+                    above+=height
+                if np.isfinite(z):
+                    result.append(dict(id=str(level['id']),name=str(level['name'])[:240],z=z))
+            return result
+        except (TypeError,ValueError,AttributeError,KeyError,StopIteration,RecursionError):
+            return []
+    return []
+
 def read(model,scene,dest):
     scenes=list(items(model,'Scenes','SUModel'))
     if scene>=0:
         if scene>=len(scenes): raise ValueError("scene")
         check(su.SUSceneActivate(scenes[scene]))
-    meta={'bim':{},'scenes':[name(su.SUSceneGetName,s) for s in scenes],'parts':[]}
+    meta={'levels':layout(model),'bim':{},'scenes':[name(su.SUSceneGetName,s) for s in scenes],'parts':[]}
     camera=ref(su.SUModelGetCamera,model)
     eye,target,up=Point(),Point(),Point()
     if not su.SUCameraGetOrientation(camera,addr(eye),addr(target),addr(up)):
@@ -164,6 +188,10 @@ def read(model,scene,dest):
             if len(buf)+len(verts)*12>LIMIT*12: raise MemoryError
             pos=(verts @ transform[:3,:3].T + transform[:3,3])*0.0254
             if not np.isfinite(pos).all(): continue
+            info=meta['bim'].get(rootid)
+            if info and len(pos) and not info.get('level_id') and not info.get('level'):
+                z=round(float(pos[:,2].min())*1000,2)
+                info['z_mm']=min(z,info.get('z_mm',z))
             buf.extend(pos.astype('<f4').tobytes())
             meta['parts'].append([title,tag,len(verts),list(rgba) if rgba else None,rootid])
         for kind,pre in [('Groups','SUGroup'),('Instances','SUComponentInstance')]:

@@ -24,6 +24,7 @@ root.innerHTML=`
   <aside class="side">
     <h3><label for="sceneSKP">Cảnh SketchUp</label></h3>
     <select id="sceneSKP" disabled><option>Chưa có mô hình</option></select>
+    <div id="floorPanel" hidden><h3>Tầng hiển thị</h3><div class="floors"></div></div>
     <div class="row spread"><h3>Thẻ hiển thị</h3><button id="restore" disabled>Hiện tất cả</button></div>
     <div class="tags"><p class="mut">Các thẻ sẽ hiện khi mở tệp.</p></div>
     <div class="readout"><b id="part">Thông tin cấu kiện</b><p id="size">Chọn một đối tượng trên mô hình để xem kích thước bao.</p></div>
@@ -110,18 +111,22 @@ function fit(direction){
   resize();
 }
 
-// Batch meshes by tag. Keep ranges to identify the original root object on click.
-function decode({data,len,meta}){
+// Batch meshes by tag and floor. Keep ranges to identify the original root object on click.
+function decode({data,len,meta},file){
+  const {kv,byId}=window.tangAISu(meta,file);
+  const tags=new Set(),floors=new Set();
   const sections=new Map(),objects=new Map(),group=new T.Group();
   let off=4+len;
   for(const [name,tag,n,rgba,id] of meta.parts){
-    const key=tag||'Layer0';
-    if(!sections.has(key))sections.set(key,{tri:[],line:[]});
-    if(!objects.has(id))objects.set(id,{name,box:new T.Box3()});
+    const floor=byId.get(String(id))?.ten||'Chưa xác định';
+    const layer=tag||'Layer0',key=JSON.stringify([layer,floor]);
+    tags.add(layer);floors.add(floor);
+    if(!sections.has(key))sections.set(key,{tag:layer,floor,sets:{tri:[],line:[]}});
+    if(!objects.has(id))objects.set(id,{name:floor+' · '+name,box:new T.Box3()});
     const src=new Float32Array(data,off,n*3);off+=src.byteLength;
-    sections.get(key)[rgba?'tri':'line'].push({src,rgba,item:objects.get(id)});
+    sections.get(key).sets[rgba?'tri':'line'].push({src,rgba,item:objects.get(id)});
   }
-  for(const [tag,sets] of sections){
+  for(const {tag,floor,sets} of sections.values()){
     for(const [type,list] of Object.entries(sets)){
       if(!list.length)continue;
       const line=type==='line',len=list.reduce((s,x)=>s+x.src.length,0);
@@ -146,19 +151,23 @@ function decode({data,len,meta}){
         geo.setAttribute('color',new T.BufferAttribute(colors,3));geo.computeVertexNormals();
         obj=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
       }
-      obj.userData={tag,ranges};obj.visible=!line||edges;group.add(obj);
+      obj.userData={tag,floor,ranges};obj.visible=!line||edges;group.add(obj);
     }
   }
-  return {group,meta,tags:[...sections.keys()],count:objects.size};
+  const names=kv.map(k=>k.ten).filter(t=>floors.has(t));
+  return {group,tags:[...tags],floors:names};
 }
 function refreshTags(){
   if(!model)return;
   const tags=new Set([...root.querySelectorAll('.tags input:checked')].map(el=>el.value));
-  for(const o of model.children)o.visible=tags.has(o.userData.tag)&&(!o.isLineSegments||edges);
+  const floors=new Set([...root.querySelectorAll('.floors input:checked')].map(el=>el.value));
+  for(const o of model.children)o.visible=(floors.has(o.userData.floor)||$('#floorPanel').hidden)&&tags.has(o.userData.tag)&&(!o.isLineSegments||edges);
   showPart(null);
 }
 let measured,requested=false,project;
 function releaseModel(){
+  $('#floorPanel').hidden=true;
+  $('.floors').replaceChildren();
   if(model){
     scene.remove(model);
     model.children.forEach(o=>{o.geometry.dispose();o.material.dispose()});
@@ -224,14 +233,17 @@ async function load(file,sceneIndex=-1,auto=false){
     chooser.value=String(index);
     try{
       init();
-      const {group,tags}=decode(packet);
+      const {group,tags,floors}=decode(packet,name);
       model=group;scene.add(group);bounds.setFromObject(group);
       $('#info').textContent=format(count)+' đối tượng hiển thị · '+tags.length+' thẻ · '+meta.scenes.length+' cảnh đã lưu';
-      $('.tags').replaceChildren(...tags.sort().map(t=>{
+      const checkbox=t=>{
         const label=document.createElement('label'),box=document.createElement('input');
         box.type='checkbox';box.checked=true;box.value=t;box.onchange=refreshTags;
         label.append(box,document.createTextNode(t));return label;
-      }));
+      };
+      $('.tags').replaceChildren(...tags.sort().map(checkbox));
+      $('.floors').replaceChildren(...floors.map(checkbox));
+      $('#floorPanel').hidden=!floors.length;
       $('.tools').hidden=false;$('#restore').disabled=false;
       fit(meta.camera?vector(meta.camera[0]).sub(vector(meta.camera[1])):new T.Vector3(1,1,1));
     }catch(err){
@@ -277,7 +289,7 @@ $('#topSKP').onclick=()=>fit(new T.Vector3(0,1,.00001));
 $('#iso').onclick=()=>fit(new T.Vector3(.5,1.3,1));
 $('#fit').onclick=()=>fit();
 $('#edges').onclick=e=>{edges=!edges;e.currentTarget.setAttribute('aria-pressed',edges);refreshTags()};
-$('#restore').onclick=()=>{root.querySelectorAll('.tags input').forEach(x=>x.checked=true);refreshTags()};
+$('#restore').onclick=()=>{root.querySelectorAll('.tags input,.floors input').forEach(x=>x.checked=true);refreshTags()};
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('.workspace').requestFullscreen();
 document.addEventListener('fullscreenchange',()=>$('#full').textContent=document.fullscreenElement?'Thu nhỏ':'Toàn màn hình');
 for(const evt of ['dragover','dragleave','drop'])root.addEventListener(evt,e=>{
