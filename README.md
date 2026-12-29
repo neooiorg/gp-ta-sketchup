@@ -17,7 +17,7 @@ Mở [Bóc khối lượng](http://127.0.0.1:8768/#boc-khoi-luong) nếu trình 
 
 ## Bản web dùng chung trên Dokploy
 
-Compose chạy dịch vụ web cổng 8000 và PostgreSQL 17 trên mạng riêng. Gắn HTTPS cho bkl.giaphucorp.vn vào web. Web chỉ khởi động khi tạo hoặc kiểm tra bảng thành công. Kiểm tra kết nối thật qua /api/health. Các volume data và credentials cần được giữ khi triển khai lại. Sao lưu ngoài máy chủ bằng pg_dump -U bkl -d bkl -Fc trong dịch vụ database và kiểm tra khôi phục trên cơ sở dữ liệu riêng.
+Compose chạy dịch vụ web cổng 8000 và PostgreSQL 17 qua Unix socket riêng, không mở cổng TCP. Gắn HTTPS cho bkl.giaphucorp.vn vào web. Web chỉ khởi động khi tạo hoặc kiểm tra bảng thành công. Kiểm tra kết nối thật qua /api/health. Các volume data và credentials cần được giữ khi triển khai lại. Sao lưu ngoài máy chủ bằng pg_dump -U bkl -d bkl -Fc trong dịch vụ database và kiểm tra khôi phục trên cơ sở dữ liệu riêng.
 
 Bất kỳ ai truy cập được trang đều có thể xem, sửa và xóa dữ liệu chung. Chỉ nhập dữ liệu được phép công khai. Mọi thay đổi công trình, giá và định mức ghi vào documents. Bảng history giữ tối đa 30 phiên bản trước cho mỗi đường dẫn. Khi có xung đột, tải lại trang trước khi cập nhật. Cơ sở dữ liệu web độc lập với SQLite cục bộ.
 

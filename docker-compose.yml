@@ -5,6 +5,7 @@ services:
     environment:
       POSTGRES_USER: bkl
       POSTGRES_DB: bkl
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256
       POSTGRES_PASSWORD_FILE: /run/bkl/password
     entrypoint:
       - /bin/sh
@@ -18,13 +19,14 @@ services:
           chmod 0444 /run/bkl/password.new
           mv /run/bkl/password.new /run/bkl/password
         fi
-        exec docker-entrypoint.sh postgres
-    networks: [private]
+        exec docker-entrypoint.sh postgres -c listen_addresses=''
+    network_mode: none
     volumes:
       - data:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
       - credentials:/run/bkl
     healthcheck:
-      test: ["CMD","pg_isready","-h","127.0.0.1","-U","bkl","-d","bkl"]
+      test: ["CMD-SHELL","test \"$$(cat /proc/1/comm)\" = postgres && pg_isready -h /var/run/postgresql -U bkl -d bkl"]
       interval: 5s
       timeout: 4s
       retries: 30
@@ -35,14 +37,15 @@ services:
       database:
         condition: service_healthy
     environment:
-      PGHOST: database
+      PGHOST: /var/run/postgresql
       PGUSER: bkl
       PGDATABASE: bkl
       PGPASSWORD_FILE: /run/bkl/password
       PUBLIC_ORIGIN: https://bkl.giaphucorp.vn
     volumes:
       - credentials:/run/bkl:ro
-    networks: [private, default]
+      - socket:/var/run/postgresql:ro
+    networks: [dokploy-network]
     expose: ["8000"]
     healthcheck:
       test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
@@ -51,8 +54,9 @@ services:
       retries: 5
       start_period: 20s
 networks:
-  private:
-    internal: true
+  dokploy-network:
+    external: true
 volumes:
+  socket:
   data:
   credentials:
