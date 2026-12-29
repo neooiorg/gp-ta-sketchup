@@ -1,0 +1,12 @@
+GP–TA · SketchUp
+Chạy start.cmd và mở http://127.0.0.1:8768/#boc-khoi-luong
+
+1. Chọn công trình ở thanh trên hoặc tạo công trình mới. Khai báo tên từng khu vực, mỗi dòng một tên.
+2. Nhập tệp ở Mô hình 3D. Với SKP có thuộc tính AISu phù hợp, app tự tạo bảng bóc. Xem lại cảnh, tầng, kích thước, mẫu ghép và các đối tượng chưa đo được. Nhập lại thay các dòng từ mô hình sau khi xác nhận, giữ dòng thủ công.
+3. Để thêm thủ công, mở Tổng quan, chọn mẫu ở “Xem cách ra giá của” rồi bấm “Thêm vào công trình”. Cũng có thể dùng “Thêm vào bảng” trong Cấu kiện. Nhập khối lượng trực tiếp hoặc chọn công thức kích thước nếu mẫu có hỗ trợ.
+4. Mở Bóc khối lượng và bấm vào từng dòng để xem số đo, hao phí và cách ra giá. “Sửa khối lượng / mẫu” chỉ áp dụng cho dòng này. Thông số đo của dòng được ưu tiên khi tính. “Mở mẫu” đưa đến thư viện chung, nơi thay đổi ảnh hưởng tới các công trình sử dụng cùng mẫu.
+5. Giá nguồn lực, Định mức, Nhật ký và K, Quy tắc giá dùng chung cho mọi công trình trong bản thử. Dòng thiếu giá, lỗi công thức hoặc chờ xác nhận không được cộng vào tạm tính. Các đơn giá có thể gồm giá tham khảo. Cần kiểm tra trước khi báo giá.
+6. Chọn giai đoạn rồi bấm Xuất Excel trong Bóc khối lượng để xuất bảng đang xem, công tác và hao phí. Nút Xuất Excel ở các màn hình thư viện xuất dữ liệu GP–TA.
+
+Dữ liệu GP–TA gốc nằm trong master. Chỉnh sửa và khối lượng công trình lưu ở du-lieu\gp-ta.sqlite3. Giữ tệp SKP gốc để xem lại mô hình. Lầu 1 AISu dùng tệp Lau-1-AISu.skp trong Downloads.
+
