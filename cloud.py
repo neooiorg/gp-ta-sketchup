@@ -1,6 +1,7 @@
 """Shared store and gateway to the isolated SKP reader."""
 import gzip
 import http.client
+import socket
 import uuid
 import base64
 import hashlib
@@ -64,6 +65,13 @@ def health():
     return {'ok': True, 'database': 'postgresql', 'skp': 'server'}
 
 
+class ReaderConnection(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect('/run/skp/reader.sock')
+
+
 def error(message, status):
     return Response(message, status=status, mimetype='text/plain')
 
@@ -79,7 +87,7 @@ def upload():
     size = request.content_length
     if not size or size > request.max_content_length:
         return error('Chọn tệp SKP có dữ liệu, tối đa 64 MB.', 413)
-    conn = http.client.HTTPConnection('reader', 8010, timeout=90)
+    conn = ReaderConnection('localhost', timeout=90)
     try:
         conn.request('POST', '/read', body=request.stream,
                      headers={'Content-Length': str(size), 'X-Scene': scene})

@@ -4,7 +4,9 @@ services:
       context: .
       target: reader
     restart: unless-stopped
-    networks: [conversion]
+    network_mode: none
+    volumes:
+      - reader_socket:/run/skp
     read_only: true
     tmpfs:
       - /tmp:size=192m,mode=1777
@@ -63,7 +65,8 @@ services:
     volumes:
       - credentials:/run/bkl:ro
       - socket:/var/run/postgresql:ro
-    networks: [default, conversion]
+      - reader_socket:/run/skp:ro
+    networks: [default]
     expose: ["8000"]
     healthcheck:
       test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
@@ -72,13 +75,12 @@ services:
       retries: 5
       start_period: 20s
 networks:
-  conversion:
-    internal: true
   # Dokploy adds default to services with a routed domain.
   default:
     external: true
     name: dokploy-network
 volumes:
+  reader_socket:
   socket:
   data:
   credentials:
