@@ -5,12 +5,12 @@
 
 <link rel="stylesheet" href="master/style.css">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<style>[hidden]{display:none!important}body{font-family:system-ui,sans-serif}header .w{flex-wrap:wrap;gap:8px}header nav{flex:1 1 auto;overflow:auto}header button.ch{font-size:14px;min-height:38px}#gp-add{background:#ff9b73;border-color:#ff9b73;color:#141517}</style><link rel="stylesheet" href="skp.css"><link rel="stylesheet" href="project.css">
+<style>[hidden]{display:none!important}body{font-family:system-ui,sans-serif}header .w{flex-wrap:wrap;gap:8px}header nav{flex:1 1 auto;overflow:auto}header button.ch{font-size:14px;min-height:38px}#gp-add{background:#ff9b73;border-color:#ff9b73;color:#141517}</style><link rel="stylesheet" href="skp.css"><link rel="stylesheet" href="project.css"><link rel="stylesheet" href="quote.css">
 <link rel="icon" href="data:,"><script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="skp.js"></script></head><body>
 <header id="top"><div class="w titlebar"><strong>GP–TA <span>· SketchUp</span></strong><select id="chon-ct" aria-label="Công trình đang mở"></select>
 <button id="newProject">Công trình mới</button><button id="projectInfo">Thông tin</button>
-<button id="gp-add" class="ch" hidden>Thêm vào công trình</button><button class="ch" data-a="xuat" id="nut-xuat">Xuất Excel</button><button id="billExport" class="ch" hidden>Xuất Excel</button></div><div class="w"><nav aria-label="Các phần"><a href="#mo-hinh">Mô hình 3D</a><a href="#boc-khoi-luong">Bóc khối lượng</a><a href="#tong-quan">Tổng quan</a><a href="#cau-kien">Cấu kiện</a><a href="#dinh-muc">Định mức</a><a href="#nguon-luc">Giá nguồn lực</a><a href="#nhat-ky">Nhật ký và K</a><a href="#quy-tac">Quy tắc giá</a></nav></div></header>
+<button id="gp-add" class="ch" hidden>Thêm vào công trình</button><button class="ch" data-a="xuat" id="nut-xuat">Xuất Excel</button><button id="billExport" class="ch" hidden>Xuất Excel</button></div><div class="w"><nav aria-label="Các phần"><a href="#mo-hinh">Mô hình 3D</a><a href="#boc-khoi-luong">Bóc khối lượng</a><a href="#bao-gia">Báo giá</a><a href="#tong-quan">Tổng quan</a><a href="#cau-kien">Cấu kiện</a><a href="#dinh-muc">Định mức</a><a href="#nguon-luc">Giá nguồn lực</a><a href="#nhat-ky">Nhật ký và K</a><a href="#quy-tac">Quy tắc giá</a></nav></div></header>
 <section id="skp" hidden></section><div class="w" id="projectView" hidden></div>
 <dialog id="projectDialog"></dialog>
 <div id="bao" class="w"></div>
@@ -18,4 +18,4 @@
 <div id="nhac" role="status" aria-live="polite"></div>
 <dialog id="hop"></dialog>
 <script src="localdb.js"></script><script src="master/loi.js"></script><script src="master/xuat.js"></script>
-<script src="mo3d.js"></script><script src="measure.js"></script><script src="projects.js"></script><script src="master/app.js"></script></body></html>
+<script src="mo3d.js"></script><script src="measure.js"></script><script src="quote.js"></script><script src="projects.js"></script><script src="master/app.js"></script></body></html>

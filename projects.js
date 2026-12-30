@@ -399,7 +399,20 @@ window.Projects=(()=>{
     $('#billExport').disabled=!p?.rows.length;
     window.doiDuAnSKP?.(pid);
     const show=mode==='mo-hinh'&&!!p;
-    $('#skp').hidden=!show;view.hidden=mode!=='boc-khoi-luong'&&(mode!=='mo-hinh'||show);
+    $('#skp').hidden=!show;view.hidden=mode!=='bao-gia'&&mode!=='boc-khoi-luong'&&(mode!=='mo-hinh'||show);
+    window.Quote?.close();
+    if(mode==='bao-gia'){
+      if(!window.Quote){view.innerHTML='<h1>Báo giá</h1><p>Chưa tải được mẫu báo giá. Hãy tải lại trang hoặc khởi động lại ứng dụng cục bộ.</p>';return}
+      if(!p)view.innerHTML=`<h1>Báo giá</h1><p>Tạo công trình và nhập khối lượng để lập báo giá.</p><div>${action('new','Tạo công trình','','ch')}</div>`;
+      else{
+        const owner=pid;
+        Quote.open(view,owner,p,g,group,issueList(p).filter(x=>!x.row).length,async quote=>{
+          if(pid!==owner||current()!==p)throw Error('Công trình đã thay đổi. Mở lại báo giá.');
+          await save({...p,quote},owner);
+        });
+      }
+      return;
+    }
     if(show)model(p);
     if(view.hidden)return;
     if(!p)view.innerHTML=`<h1>${mode==='mo-hinh'?'Mô hình 3D':'Bóc khối lượng'}</h1><p>Tạo công trình để nhập mô hình SketchUp hoặc thêm cấu kiện từ GP–TA.</p><div>${action('new','Tạo công trình','','ch')}</div>`;

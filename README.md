@@ -2,6 +2,14 @@
 
 Ứng dụng chạy cục bộ trên Windows để xem mô hình SketchUp, đo bóc cấu kiện AISu, tính theo thư viện GP–TA và xuất Excel. Bạn cũng có thể chọn mẫu trong thư viện và nhập khối lượng thủ công.
 
+## Báo giá Gia Phú
+
+Chọn công trình rồi mở **Báo giá** cạnh **Bóc khối lượng**. Nhập số báo giá, thông tin khách hàng, phạm vi công việc và các khoản phát sinh nếu có. Mặc định giá chưa bao gồm VAT và tổng tiền được làm tròn đến nghìn đồng. Khi bật VAT, ứng dụng dùng tỷ lệ trong **Quy tắc giá**.
+
+**Lưu báo giá** lưu thiết lập và phát sinh trong công trình. Khối lượng và đơn giá vẫn cập nhật theo bảng bóc và thư viện. Chọn **In / Lưu PDF** để giữ bản A4 tại thời điểm gửi khách. Có thể bật hoặc tắt bảng đơn giá tổng hợp và phụ lục khối lượng trong phần **Điều khoản và phụ lục**.
+
+Kiểm tra cảnh báo tạm tính trước khi gửi. Các đối tượng chưa ghi vào bảng bóc và các dòng chưa đủ điều kiện tính giá chưa được cộng vào báo giá.
+
 ## Chạy trên Windows
 
 Dùng Python 3.13 bản 64 bit và Python Launcher (`py`). Khi có SketchUp, bản local ưu tiên SketchUpAPI.dll. Nếu không có, app dùng trình đọc SKP độc lập như bản web.

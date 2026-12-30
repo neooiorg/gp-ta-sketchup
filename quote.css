@@ -1,0 +1,97 @@
+#projectView.quoting{max-width:1320px;gap:18px}
+.qLayout{display:grid;grid-template-columns:minmax(320px,375px) minmax(0,1fr);gap:22px;align-items:start}
+.qTop h1{margin:0!important}
+.qEditor,.qViewer{background:var(--sheet);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.qEditor details{border-top:1px solid var(--line)}
+.qEditor summary{padding:14px 18px;font-weight:600;cursor:pointer;font-size:15px}
+.qEditor details>div,.qAmounts,.qExtra{display:grid;gap:12px;padding:0 18px 18px}
+.qAmounts{padding-top:18px;font-size:14px;gap:7px}
+.qAmounts strong{font-size:20px;font-variant-numeric:tabular-nums}
+.qAmounts a{color:var(--mut);width:fit-content}
+.qEditor input,.qEditor select,.qEditor textarea,#qSection{min-height:36px;font-size:14px;padding:7px 9px}
+.qEditor textarea{resize:vertical}
+.qPair,.qExtra{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.qExtra{border:1px solid var(--line);border-radius:5px;padding:10px;margin-bottom:8px}
+.qExtra>:is(div,label:nth-child(2)){grid-column:1/-1}
+.qEditor .qCheck{display:flex;align-items:center;gap:9px;color:var(--ink);cursor:pointer}
+.qEditor input[type=checkbox]{width:17px;height:17px;min-height:17px;flex:none}
+.qViewer{position:sticky;top:122px}
+.qControls,.qControls>div{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.qControls{padding:10px 14px;border-bottom:1px solid var(--line)}
+#qSection{width:235px}
+#qIndex{font-size:14px;white-space:nowrap;min-width:48px;text-align:center}
+#projectView .qControls button{font-size:22px;padding:0;min-height:36px;width:36px;flex:none}
+.qControls>div{flex:none}
+.qDesk{background:light-dark(#d9dde2,#101113);padding:16px 0;max-height:calc(100dvh - 205px);overflow:auto;scrollbar-gutter:stable both-edges}
+.qFrame{margin:auto;position:relative}
+.qStack{position:absolute;top:0;left:0;transform-origin:top left}
+.qStack:not(.qMeasuring) .qPage:not(.qCurrent){display:none}
+.qMeasuring{visibility:hidden}
+#qAlert{font-size:14px;color:var(--acct);padding:10px 14px}
+@media(max-width:860px){
+  .qLayout{grid-template-columns:minmax(0,1fr);gap:16px}
+  .qViewer{position:static;order:-1}
+  .qControls{padding:8px}
+  .qControls>div{gap:4px}
+  .qDesk{max-height:64dvh;scrollbar-gutter:auto}
+  #qSection{font-size:13px;padding:6px}
+  .qTop .hang{width:100%}
+  #qStatus{width:100%}
+}
+.qPage{position:relative;width:210mm;height:296.8mm;background:#fff;color:#000;color-scheme:light;padding:12.5mm 7.3mm 16mm 18.5mm;font:10pt/1.13 "Times New Roman",serif;font-variant-numeric:normal;overflow:hidden;overflow-wrap:anywhere;box-shadow:0 1px 6px #0002;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.qPage .qPaper{height:100%;width:100%}
+.qPage footer{position:absolute;bottom:5mm;left:0;right:0;text-align:center;font:10pt "Times New Roman",serif}
+.qPage table{table-layout:fixed;border-collapse:collapse;color:#000;font:inherit}
+.qPage :is(th,td){border:1px solid #222;padding:1.2px 3px;color:inherit;vertical-align:middle;font:inherit}
+.qPage th{text-align:center;font-weight:bold}
+.qPage .qc{text-align:center}
+.qPage .qr{text-align:right}
+.qPage :is(p,b,i){max-width:none}
+.qCover{padding:19mm 7.3mm 16mm 13.4mm;font-size:11pt}
+.qBrand{height:32mm;display:grid;grid-template-columns:17.8% 1fr;text-align:center;border:1px solid #222;border-bottom:4.4mm solid #1f4e78;box-shadow:0 0 0 .3px black}
+.qBrand>div:first-child{border-right:1px solid #222;display:flex;flex-direction:column;align-items:center;justify-content:space-between;font-size:8.6pt}
+.qBrand img{height:23mm;width:100%;object-fit:contain;display:block;padding:1mm}
+.qBrand>div:first-child>div{border-top:1px solid #222;width:100%;font-size:8.3pt;line-height:4mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qBrand>div:last-child{display:flex;justify-content:space-between;flex-direction:column;padding-top:1.6mm}
+.qBrand>div:first-child>div.qLongRef{font-size:7.3pt;line-height:3mm;white-space:normal;overflow:visible}
+.qBrand>div:first-child:has(.qLongRef) img{height:20mm}
+.qBrand strong{font-size:13.6pt;line-height:1.1}
+.qBrand b{font:700 44pt/1.13 Arial,sans-serif;color:#00529c}
+#projectView .qCover h1{font:bold 1.39em/1.17 "Times New Roman",serif;text-align:center;margin:3.1mm 0 5mm;letter-spacing:0;text-transform:uppercase}
+.qClient{display:grid;grid-template-columns:22% 1fr;font-size:.93em;gap:1.5mm 0;margin:0 1% 0 18%}
+.qClient i{text-transform:uppercase}
+.qDear{font-size:.94em;margin:5mm 0 4.5mm 9%}
+.qSummary :is(td,th){padding:.85mm 1mm;line-height:1.14}
+.qSummary :is(th,.qFinal){background:#1f4e78;color:#fff;font-weight:bold;height:9mm}
+.qSummary th{font-size:1.06em}
+.qPackage{height:15mm}
+.qSub{background:#9dc3e6;font-weight:bold;height:8.4mm}
+.qSub .qr{color:#d82500}
+.qWords{font-weight:bold;font-style:italic}
+.qWords b{display:inline-block;text-align:right;width:17%;padding-right:1mm;border-right:1px solid #333}
+.qNotes{margin:4.7mm 0 0 .8mm;font-size:.95em;line-height:1.3}
+.qBold{font-weight:bold}
+.qSign{display:flex;justify-content:space-between;font-size:.9em;text-align:center;margin:1.3mm 3mm 0}
+.qSign>div{min-width:36mm}
+.qSign>div:last-child{min-width:76mm}
+.qSign strong{display:block;margin-top:21mm;font-size:.92em;font-style:italic;text-transform:uppercase}
+.qHeading{text-align:center;font-weight:bold;text-transform:uppercase;margin-bottom:13px;line-height:1.42;letter-spacing:0}
+.qHeading>b{font-size:1.21em}
+.qLines th{background:#ececec}
+.qLines tr>:first-child{padding-inline:0;white-space:nowrap}
+.qLines th:first-child{font-size:9pt}
+.qLines :is(td,th){font-size:9.65pt;line-height:1.12;padding:.9px 2.4px}
+.qLines .qGroup{background:#ffc000;font-weight:bold;font-style:italic}
+.qBlock td:nth-child(3){background:#ff0}
+.qTotals,.qBlue,.qFormula{color:#0000ef}
+.qTotals{background:#eee;font-weight:bold}
+.qLines td.qr{letter-spacing:-.15px;line-height:1.16}
+.qLines .qFormula td{font-size:9.35pt}
+@page{size:A4 portrait;margin:0}
+@media print{
+  body:has(.quoting){margin:0;background:white;display:block;overflow:visible}
+  body:has(.quoting)>:not(#projectView),.quoting :is(.qTop,.qEditor,.qControls,#qAlert){display:none!important}
+  #projectView.quoting,.quoting :is(.qLayout,.qViewer,.qDesk,.qFrame,.qStack){position:static!important;display:block!important;transform:none!important;width:auto!important;height:auto!important;max-height:none!important;max-width:none!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;background:white!important;scrollbar-gutter:auto}
+  .qStack .qPage{display:block!important;box-shadow:none;break-inside:avoid;break-after:page}
+  .qStack .qPage:last-child{break-after:auto}
+}

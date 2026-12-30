@@ -16,7 +16,7 @@ LIMIT=200_000_000
 LOCK=threading.BoundedSemaphore(2)
 STATIC={p.name:p for p in ROOT.iterdir() if p.suffix.lower() in ('.js','.html','.css','.json')}
 STATIC.update({'master/'+p.name:p for p in (ROOT/'master').iterdir() if p.suffix in ('.js','.html','.json','.css')})
-STATIC.update({'vendor/'+p.name:p for p in (ROOT/'vendor').iterdir() if p.suffix in ('.js','.woff2')})
+STATIC.update({'vendor/'+p.name:p for p in (ROOT/'vendor').iterdir() if p.suffix in ('.js','.woff2') or p.name=='gia-phu.jpg'})
 STATIC.update({p.relative_to(ROOT).as_posix():p for p in (ROOT/'Van-ban-BXD').rglob('*') if p.suffix in ('.json','.pdf')})
 
 DATA=ROOT/'du-lieu'/'gp-ta.sqlite3'
