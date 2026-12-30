@@ -155,3 +155,33 @@
 .bqFloor summary{font-size:14px;min-height:46px}
 .bqFloor summary b{margin-left:auto;text-align:right}
 .bqFloor summary:hover{color:var(--acct)}
+
+.bqQuantities{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+#projectView .bqQuantities button{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;min-height:34px;border-radius:18px;color:var(--mut)}
+#projectView .bqQuantities [aria-pressed=true]{background:var(--sheet);color:var(--ink);border-color:var(--ink)}
+.bqQuantities [data-v=measured],.bqQty[data-state=measured]{--dot:light-dark(#146443,#77d7a9)}
+.bqQuantities [data-v=estimated],.bqQty[data-state=estimated]{--dot:light-dark(#875500,#ffca68)}
+.bqQuantities [data-v=empty],.bqQty[data-state=empty]{--dot:light-dark(#a82d33,#ff908c)}
+.bqQuantities button:not([data-v=""])::before,.bqQty::before{content:"";display:inline-block;border-radius:50%;width:7px;height:7px;background:var(--dot,var(--mut))}
+.bqLine .bqQty{display:flex;align-items:center;gap:6px;color:var(--dot,var(--mut));font-size:13px;border:none}
+#projectView .bqDecide .bqAdd{border-color:transparent;color:var(--acct)}
+.bqDecide{width:322px;justify-content:end}
+.bqGroup h3{flex-wrap:wrap}
+.bqGroup h3 small{white-space:nowrap}
+@media(max-width:1100px){
+.bqDecide{width:auto}
+#projectView .bqDecide button{padding-inline:8px}
+}
+@media(max-width:620px){
+.bqTabs select{grid-column:1/-1}
+#projectView .bqQuantities button{min-height:36px}
+.bqPane .bqFilters:not([open]){float:left;margin-right:8px}
+.bqPane .bqFilters+.dau{justify-content:flex-end;margin-top:0}
+.bqPane .bqCount{display:none}
+.bqList{clear:both}
+#projectView .bqQuantities button{font-size:13px;padding-inline:8px}
+.bqQuantities{margin-bottom:6px}
+.bqDecide{flex-wrap:wrap}
+#projectView .bqDecide button{font-size:13px;min-height:40px}
+.bqGroup h3 small{margin:0}
+}

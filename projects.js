@@ -504,9 +504,9 @@ window.Projects=(()=>{
   document.addEventListener('click',e=>{
     const el=e.target.closest('[data-action]');if(!el)return;
     const {action:a,row:id}=el.dataset,p=current(),row=p?.rows.find(r=>r.id===id),owner=pid;
-    if(a==='startBoq'&&p){
+    if(a==='startBoq'&&p&&window.BoqUI){
       BoqUI.start(pid,id);
-      if(mode==='soat-sot'){e.preventDefault();draw()}
+      if(mode==='soat-sot'){e.preventDefault();draw();scrollTo(0,0)}
     }
     if(a==='boq')BoqUI.jump(id,pid,el.closest('[data-origin]')?.dataset.origin);
     if(a==='add')add(id);

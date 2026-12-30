@@ -7,7 +7,13 @@ window.BoqUI=(()=>{
   const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d');
   const cash=n=>Number.isFinite(n)?fmt(Math.round(n))+' đ':'—';
   const clean=(tab='items')=>({tab,filter:'',q:'',group:'',expanded:'',row:'',filters:false});
-  const first=a=>a.matched?'linked':a.open.length?'links':'items';
+  const labels={measured:'Đã có',estimated:'Tạm tính',empty:'Chưa có',skip:'Bỏ qua',excluded:'Ngoài phạm vi'};
+  function quantityState(d,r,ct){
+    if(r.choice==='skip')return 'skip';
+    if(!S.canBoc(d,ct))return 'excluded';
+    if(!(r.kl>0))return 'empty';
+    return r.estimated&&!r.confirmed&&!r.fixed?'estimated':'measured';
+  }
   let state=clean(),owner;
   const desktop=matchMedia('(min-width:851px)');
   desktop.addEventListener('change',()=>{
@@ -16,16 +22,14 @@ window.BoqUI=(()=>{
     }
   });
   function banner(a,review=false){
-    const linked=Object.values(a.records).filter(r=>r.src.length);
-    const done=linked.filter(r=>r.choice!=='pending').length;
     const {flow:f,matched:n}=a,unmapped=a.open.length;
+    const done=S.DONG.filter(d=>a.records[d.id].choice!=='pending').length;
     const link=(tab,text,cl='')=>`<a class="${cl}" href="#soat-sot" data-action="startBoq" data-row="${tab}">${text}</a>`;
-    const next=done<n?'Rà soát '+(n-done)+' đầu việc':unmapped?'Ghép công tác':'Mở BoQ mẫu';
     const action=review?(f.taken.length?'<a class="nut primary" href="#klct">Xem KLCT →</a>':''):
-      link(done===n&&unmapped?'links':first(a),next+' →','nut primary bqStrip');
+      link('items','Rà soát BoQ →','nut primary bqStrip');
     return `<div class="bqPath ${review?'bqReview':''}" aria-label="Tiến độ cả công trình">
       <a href="#boc-khoi-luong" ${review?'':'aria-current="step"'}><i>1</i><span><b>KL Model</b><small>${a.p.rows.length} dòng nguồn</small></span></a>
-      <a href="#soat-sot" data-action="startBoq" data-row="${first(a)}" ${review?'aria-current="step"':''}><i>2</i><span><b>BoQ mẫu</b><small>${n?done+'/'+n+' đã xử lý':unmapped?'Chờ ghép mã':'Chưa có nguồn'}</small></span></a>
+      <a href="#soat-sot" data-action="startBoq" data-row="items" ${review?'aria-current="step"':''}><i>2</i><span><b>BoQ mẫu</b><small>${done}/${S.DONG.length} đã xử lý</small></span></a>
       <a href="#klct"><i>3</i><span><b>KLCT</b><small>${f.taken.length} đã ghi nhận</small></span></a>
       ${action}
       <div class="bqExplain">${review?
@@ -36,14 +40,18 @@ window.BoqUI=(()=>{
   }
   function open(view,a,api){
     const {p,b,ct,records,t,open:pending,parts}=a;
-    if(owner!==api.id){owner=api.id;state=clean(first(a))}
+    if(owner!==api.id){owner=api.id;state=clean()}
     const $=q=>view.querySelector(q),u=state;
     const flow=a.flow;
     let visible=[];
-    const tabs=[['linked','Đã ghép',a.matched],['links','Chờ ghép',pending.length],['items','Toàn bộ mẫu',S.DONG.length]];
+    const tabs=[['items','Bảng BoQ',S.DONG.length],['links','Chờ ghép',pending.length]];
     const more=[['extra','Phát sinh',flow.extras.length],['checks','Soát chéo',t.scTon],['scope','Phạm vi',t.kbTrong],['docs','Hồ sơ',t.hsThieu],['sum','Tổng hợp',null]];
     const needs=v=>S.CAN_XU_LY.includes(v.status);
-    const linked=u.tab==='linked';
+    const states=new Map(S.DONG.map(d=>[d.id,quantityState(d,records[d.id],ct)]));
+    const lines=new Map(flow.all.map(line=>[line.id,line]));
+    // Keep all jobs within each trade together, even when only some have measurements.
+    const activeGroups=new Set(S.DONG.filter(d=>records[d.id].kl>0).map(d=>d.nhom));
+    const groups=[...S.NHOM].sort((x,y)=>Number(activeGroups.has(y.ma))-Number(activeGroups.has(x.ma)));
     const origin=p.rows.find(row=>row.id===u.row);
     const focus=origin&&records[u.target];
     const amount=focus?.src.filter(s=>s.row===origin).reduce((q,s)=>q+s.kl,0);
@@ -81,16 +89,15 @@ window.BoqUI=(()=>{
     }
     function item(d){
       const r=records[d.id],id=d.id,expanded=u.expanded===id;
-      const issue=flow.all.find(l=>l.id===id).error;
-      const showIssue=issue&&r.choice!=='skip'&&(r.choice==='take'||r.src.length);
-      const badge=r.choice==='skip'?'Bỏ qua':showIssue?issue:r.choice==='take'?'Đã ghi nhận':
-        r.fixed?'Đã chỉnh':r.estimated&&!r.confirmed?'Tạm tính':r.src.length?'Chờ chọn':'Chưa xử lý';
+      const issue=lines.get(id).error,key=states.get(id);
+      const problem=r.choice!=='skip'&&((r.choice==='take'&&issue)||r.kl>0&&issue);
+      const hint=problem==='Thiếu giá'?'Thiếu giá':problem==='Ngoài phạm vi'?'Kiểm tra phạm vi':problem==='Thiếu khối lượng'?'Cần bổ sung KL':'';
       const zones=[...new Set(r.src.map(s=>s.zone).filter(Boolean))];
       const from=r.src.length?[r.src.length+' nguồn',zones.length>2?zones.length+' tầng / khu vực':zones.join(', ')].filter(Boolean).join(' · '):'';
       return `<article class="bqItem" data-choice="${r.choice}"><div class="bqLine"><button type="button" data-bq="toggle" data-v="${id}" aria-expanded="${expanded}">
-        <span class="bqCode">${id}</span><span><b>${esc(d.ten)}</b><small>${[esc(from),!from&&d.cao?'Dễ sót':'',r.confirmed?'Đã duyệt mẫu':r.estimated?'Theo định mức':'',esc(r.xl)].filter(Boolean).join(' · ')}</small></span>
-        <span>${fmt(r.kl)} ${d.dvt}</span>${pill(badge,showIssue)}<span>${expanded?'−':'+'}</span></button>
-        <div class="bqDecide">${btn('take','Ghi nhận',id,r.choice==='take'?'isTaken':'')}${btn('skip','Bỏ qua',id,r.choice==='skip'?'isSkipped':'')}</div></div>
+        <span class="bqCode">${id}</span><span><b>${esc(d.ten)}</b><small>${[esc(from),!from&&d.cao?'Dễ sót':'',r.fixed?'Đã chốt riêng':r.confirmed?'Đã duyệt mẫu':r.estimated?'Theo định mức':'',esc(r.xl),hint?'<span class="warn">'+hint+'</span>':''].filter(Boolean).join(' · ')}</small></span>
+        <span>${fmt(r.kl)} ${d.dvt}</span><span class="bqPill bqQty" data-state="${key}">${labels[key]}</span><span>${expanded?'−':'+'}</span></button>
+        <div class="bqDecide">${key==='empty'||issue==='Thiếu giá'&&key!=='skip'?btn('adjust','Bổ sung',id,'bqAdd'):''}${btn('take',r.choice==='take'?'Đã ghi nhận':'Ghi nhận',id,r.choice==='take'?'isTaken':'')}${btn('skip','Bỏ qua',id,r.choice==='skip'?'isSkipped':'')}</div></div>
         ${expanded?`<div class="bqMore"><p>${esc(d.cach)} · ${esc(d.sot)}</p>
           <small>${esc([d.gd,d.dm,d.ho,d.dk&&S.CAUHOI.find(q=>q.k===d.dk)?.ten,d.dk&&(ct.kb[d.dk]||'Chưa rõ')].filter(Boolean).join(' · '))}</small>
           <p>KL nguồn · ${fmt(r.original)} ${d.dvt} · ${KLCT.states[r.choice]}${r.fixed?' · Đã chốt riêng':''}</p>
@@ -103,17 +110,19 @@ window.BoqUI=(()=>{
     function list(){
       const q=norm(u.q.trim()),rows=S.DONG.filter(d=>{
         const r=records[d.id];
-        return (!linked||r.src.length)&&(!u.target||d.id===u.target)&&(!u.group||u.group===d.nhom)&&(!q||norm([d.id,d.ten,d.dm,d.ho,d.sot].join(' ')).includes(q))&&
-          (!u.filter||u.filter===r.choice||u.filter==='missing'&&flow.missing.some(l=>l.id===d.id)||u.filter===r.status&&!(r.status==='Đủ'&&r.estimated&&!r.confirmed)||u.filter==='risk'&&d.cao&&r.status==='SÓT'||u.filter==='linked'&&r.src.length||u.filter==='need'&&needs(r)||u.filter==='estimate'&&r.estimated&&!r.confirmed&&r.status==='Đủ');
+        return (!u.target||d.id===u.target)&&(!u.group||u.group===d.nhom)&&(!q||norm([d.id,d.ten,d.dm,d.ho,d.sot].join(' ')).includes(q))&&
+          (!u.filter||u.filter===states.get(d.id)||u.filter===r.choice||u.filter==='missing'&&flow.missing.some(l=>l.id===d.id)||u.filter===r.status&&!(r.status==='Đủ'&&r.estimated&&!r.confirmed)||u.filter==='risk'&&d.cao&&r.status==='SÓT'||u.filter==='linked'&&r.src.length||u.filter==='need'&&needs(r));
       });
       visible=rows;
-      const extra=linked?[]:flow.extras.filter(l=>l.choice===u.filter||u.filter==='missing'&&l.choice==='take'&&l.error);
+      const extra=u.target?[]:flow.extras.filter(l=>l.choice===u.filter||u.filter==='missing'&&l.choice==='take'&&l.error);
       $('.bqExtraLinks').innerHTML=extra.map(l=>btn('extra',l.id+' · '+l.d.ten+' · '+KLCT.states[l.choice],l.index)).join('');
-      $('.bqList').innerHTML=S.NHOM.map(n=>{
+      $('.bqList').innerHTML=groups.map(n=>{
         const group=rows.filter(d=>d.nhom===n.ma);
-        return group.length?`<div class="bqGroup"><h3>${n.ma} · ${esc(n.ten)} <small>${group.length}</small></h3><div class="hang">${group.length>1?btn('groupTake','Ghi nhận nhóm',n.ma)+btn('groupSkip','Bỏ qua nhóm',n.ma):''}</div></div>${group.map(item).join('')}`:'';
+        const count=group.filter(d=>records[d.id].kl>0).length;
+        return group.length?`<div class="bqGroup"><h3>${n.ma} · ${esc(n.ten)} <small>${count}/${group.length} có KL</small></h3><div class="hang">${group.length>1?btn('groupTake','Ghi nhận nhóm',n.ma)+btn('groupSkip','Bỏ qua nhóm',n.ma):''}</div></div>${group.map(item).join('')}`:'';
       }).join('')||'<p>Không có đầu việc phù hợp.</p>';
-      for(const el of pane.querySelectorAll('.bqDecide button'))el.setAttribute('aria-pressed',String(records[el.dataset.v].choice===el.dataset.bq));
+      for(const el of pane.querySelectorAll('.bqDecide :is([data-bq=take],[data-bq=skip])'))el.setAttribute('aria-pressed',String(records[el.dataset.v].choice===el.dataset.bq));
+      for(const el of pane.querySelectorAll('[data-bq=qty]'))el.setAttribute('aria-pressed',String(el.dataset.v===u.filter));
       const shown=rows.map(d=>records[d.id]);
       const ready=rows.filter(d=>records[d.id].src.length&&records[d.id].choice==='pending'&&S.canBoc(d,ct)).length;
       $('.bqCount').textContent=rows.length+' đầu việc · '+shown.filter(r=>r.choice==='take').length+' ghi nhận · '+shown.filter(r=>r.choice==='skip').length+' bỏ qua';
@@ -125,12 +134,18 @@ window.BoqUI=(()=>{
       }
     }
     function render(){
-      if(u.tab==='items'||linked){
-        pane.innerHTML=`${linked?'':'<p class="mut sm bqIntro">Mẫu gồm cả những đầu việc chưa có số đo. Mở một mục để bổ sung khối lượng hoặc đơn giá.</p>'}<details class="bqFilters" ${desktop.matches||u.filters||u.filter||u.q||u.group?'open':''}><summary>Tìm và lọc đầu việc</summary><div class="bqTools"><input aria-label="Tìm đầu việc" placeholder="Tìm tên, mã BoQ, định mức…" value="${esc(u.q)}">
+      if(u.tab==='items'){
+        const quantities=Object.entries(labels).map(([k,title])=>{
+          const n=S.DONG.filter(d=>states.get(d.id)===k).length;
+          return k==='excluded'&&!n?'':btn('qty',title+' '+n,k);
+        }).join('');
+        pane.innerHTML=`<div class="bqQuantities" role="group" aria-label="Khối lượng trong toàn bộ mẫu">${btn('qty','Tất cả','')}${quantities}</div>
+          <details class="bqFilters" ${desktop.matches||u.filters||u.filter||u.q||u.group?'open':''}><summary>Tìm và lọc đầu việc</summary><div class="bqTools"><input aria-label="Tìm đầu việc" placeholder="Tìm tên, mã BoQ, định mức…" value="${esc(u.q)}">
           <select aria-label="Nhóm công việc">${opt('','Tất cả 20 nhóm',u.group)+S.NHOM.map(n=>opt(n.ma,n.ma+' · '+n.ten,u.group)).join('')}</select>
-          <select aria-label="Trạng thái">${[['','Tất cả trạng thái'],['pending','Chưa xử lý'],['take','Ghi nhận'],['skip','Bỏ qua'],['missing','Cần bổ sung'],['need','Cần xử lý'],['risk','Dễ sót chưa bóc'],['estimate','Tạm tính cần duyệt'],...[...S.CAN_XU_LY,'Đủ','Đã xử lý','Không áp dụng'].map(x=>[x,x])].map(([k,v])=>opt(k,v,u.filter)).join('')}</select></div></details>
+          <select aria-label="Trạng thái">${[['','Tất cả trạng thái'],['pending','Chưa xử lý'],['take','Ghi nhận'],['linked','Đã ghép'],...Object.entries(labels),['missing','Cần bổ sung'],['need','Cần xử lý'],['risk','Dễ sót chưa bóc'],...[...S.CAN_XU_LY,'Đủ','Đã xử lý','Không áp dụng'].map(x=>[x,x])].map(([k,v])=>opt(k,v,u.filter)).join('')}</select></div></details>
           <div class="dau"><p class="mut sm bqCount"></p><div class="hang">${btn('reset','Xóa bộ lọc')}${btn('takeLinked','Ghi nhận')}</div></div><div class="bqExtraLinks hang"></div><div class="bqList"></div>`;
         if(u.target){
+          $('.bqQuantities').hidden=true;
           $('.bqFilters').hidden=true;
           $('.bqCount').parentElement.hidden=true;
         }
@@ -148,7 +163,7 @@ window.BoqUI=(()=>{
         const justLinked=last&&records[last.id]?.src.some(x=>x.row.id===last.row);
         pane.innerHTML=`${justLinked?`<div class="bqContext"><span>Đã ghép <b>${esc(last.id)} · ${esc(Boq.byId.get(last.id).ten)}</b></span>${btn('mapped','Xem đầu việc →')}</div>`:''}<p>${unresolved.length?'Mỗi dòng dưới đây là một công tác. Chọn “Ghép mã” rồi mở đầu việc đã ghép để ghi nhận.':'Không còn công tác chờ ghép trong phần này.'}</p>
           ${unresolved.map(source).join('')}${outside.length?'<h3>Ngoài mẫu BoQ · '+outside.length+'</h3><p>Giữ trong KL Model, loại khỏi KLCT và báo giá.</p>'+outside.map(source).join(''):''}
-          ${btn('tab','Xem đầu việc đã ghép →','linked','ch')}`;
+          ${btn('tab','Về bảng BoQ →','items','ch')}`;
       }
       if(u.tab==='checks')pane.innerHTML=`<div class="dau"><p>31 tỷ lệ tham khảo tính trên nguồn và số chốt, kể cả mục chưa xử lý. Mục bỏ qua được loại khỏi phép tính.</p>${btn('inputs','Số liệu đối chiếu')}</div>
         ${[...t.soat].sort((x,y)=>Number(y.ton)-Number(x.ton)).map(c=>`<div class="bqSrc"><div><b>${esc(c.ten)}</b>
@@ -261,8 +276,13 @@ window.BoqUI=(()=>{
       if(k==='back')return api.back(v);
       if(k==='mapped'){
         const {id,row}=u.lastLinked;
-        state={...clean('linked'),row,target:id,expanded:id};
+        state={...clean(),row,target:id,expanded:id};
         open(view,a,api);return;
+      }
+      if(k==='qty'){
+        u.filter=u.filter===v?'':v;
+        $('.bqTools select[aria-label="Trạng thái"]').value=u.filter;
+        list();return;
       }
       if(k==='reset'){state={...clean(u.tab),row:u.row,target:u.target};open(view,a,api);return}
       if(k==='tab'||k==='filter'||k==='group'||k==='scope'){
@@ -339,7 +359,7 @@ window.BoqUI=(()=>{
   }
   function jump(id,ownerId,row){
     owner=ownerId;
-    state=id?{...clean(row?'linked':'items'),row,target:id,expanded:id}:{...clean('links'),row};
+    state=id?{...clean(),row,target:id,expanded:id}:{...clean('links'),row};
     location.hash='soat-sot';
   }
   function inline(a,row){
