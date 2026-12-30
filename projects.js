@@ -113,7 +113,7 @@ window.Projects=(()=>{
   function boqManual(id,old){
     const p=current(),owner=pid,d=Boq.byId.get(id);
     const qty=String(old?.d.q??'').replace('.',','),rate=String(old?.unitCost??'').replace('.',',');
-    form(id+' · '+d.ten,`<p>${esc(d.cach)}. Dòng này được tính trực tiếp vào bảng bóc và báo giá khi có giá. Chỉ nhập phần chưa bóc.</p>
+    form(id+' · '+d.ten,`<p>${esc(d.cach)}. Dòng nguồn sẽ cập nhật KLCT khi mã này đã ghi nhận và chưa chốt khối lượng riêng.</p>
       <label>Khu vực<select name="zone">${zones(p,old?.zone)}</select></label>
       <label>Khối lượng (${esc(d.dvt)})<input name="q" required placeholder="Ví dụ 3,5 × 4" value="${esc(qty)}"></label>
       <label>Đơn giá trực tiếp (đ/${esc(d.dvt)})<input name="rate" value="${esc(rate)}" placeholder="Để trống nếu chưa có giá"></label>
@@ -402,12 +402,12 @@ window.Projects=(()=>{
       return (review?`<div class="pendingEntry">${line}${action('edit','Xem vị trí',row.id,'locateRow')}</div>`:line)+(show?(audit?BoqUI.inline(audit,row):'')+details(x):'');
     };
     const has=list.some(x=>x.total);
-    view.innerHTML=`<div class="dau"><div><h1>Bóc khối lượng</h1><p class="mut">${esc(p.ten)}${p.file?' · '+esc(p.file):''} · ${list.length} dòng</p></div><div class="hang"><a class="nut" href="#mo-hinh">Nhập mô hình</a><a class="nut" href="#cau-kien">Thêm từ Cấu kiện</a><a class="nut primary" href="#tong-quan">Xem cách ra giá</a></div></div>
-      <div class="hang floorFilter"><label for="billFloor">Tầng / khu vực</label><select id="billFloor"><option value="">Tất cả các tầng</option>${zones(p,floor)}</select><span class="mut sm">Tổng tiền và Excel theo bộ lọc đang chọn</span></div>
+    view.innerHTML=`<div class="dau"><div><h1>KL Model</h1><p class="mut">${esc(p.ten)}${p.file?' · '+esc(p.file):''} · ${list.length} dòng</p></div><div class="hang"><a class="nut" href="#mo-hinh">Nhập mô hình</a><a class="nut" href="#cau-kien">Thêm từ Cấu kiện</a><a class="nut primary" href="#tong-quan">Xem cách ra giá</a></div></div>
+      <div class="hang floorFilter"><label for="billFloor">Tầng / khu vực</label><select id="billFloor"><option value="">Tất cả các tầng</option>${zones(p,floor)}</select><span class="mut sm">Giá nguồn để đối chiếu · Báo giá chỉ lấy từ KLCT</span></div>
       <div class="hang filters">${['',...stages].map(k=>action('stage',(k||(floor?'Mọi giai đoạn':'Cả công trình'))+'<b>'+subtotal(k?all.filter(x=>(x.row.phase||group(x.o))===k):all)+'</b>',k,k===stage?'ch':'')).join('')}</div>
       <div class="summary">${[['Trực tiếp',sum.T],['Giá vốn',sum.von],['Trước VAT',sum.truoc],['Sau VAT '+g.S.pg.vat+'%',sum.sau]].map(([t,x])=>`<div><span>${esc(t)}</span><strong>${has?cash(x):'—'}</strong></div>`).join('')}</div>
       <div><p class="${missing?'warn':'mut'}">${missing?`Tạm tính ${list.length-missing}/${list.length} dòng. Còn ${missing} dòng thiếu giá hoặc chờ kiểm tra. `:''}</p>
-      ${has?`<p>Lợi nhuận ${cash(sum.ln)} · Biên lợi nhuận ${g.so(sum.ln/sum.truoc*100)}%</p>`:''}<p class="mut sm">Đơn giá bán trước VAT theo GP–TA, có thể gồm giá tham khảo. Bấm vào dòng để xem công thức, thay mẫu hoặc bổ sung giá.</p></div>
+      ${has?`<p>Lợi nhuận ${cash(sum.ln)} · Biên lợi nhuận ${g.so(sum.ln/sum.truoc*100)}%</p>`:''}<p class="mut sm">Giá tham chiếu của nguồn trước VAT theo GP–TA, có thể gồm giá tham khảo. Bấm vào dòng để xem công thức, thay mẫu hoặc bổ sung giá.</p></div>
       ${audit?BoqUI.banner(audit):''}
       ${issuePanel(p)}
       ${p.kv.map(k=>{
@@ -434,19 +434,24 @@ window.Projects=(()=>{
     $('#billExport').disabled=!p?.rows.length;
     window.doiDuAnSKP?.(pid);
     const show=mode==='mo-hinh'&&!!p;
-    $('#skp').hidden=!show;view.hidden=mode!=='soat-sot'&&mode!=='bao-gia'&&mode!=='boc-khoi-luong'&&(mode!=='mo-hinh'||show);
+    $('#skp').hidden=!show;view.hidden=mode!=='klct'&&mode!=='soat-sot'&&mode!=='bao-gia'&&mode!=='boc-khoi-luong'&&(mode!=='mo-hinh'||show);
     window.Quote?.close();
     const audit=p&&window.Boq&&window.BoqSource&&window.BoqUI?Boq.analyze(p,g):null;
     const nav=$('#boqTab');
-    if(nav)nav.textContent='Rà soát BoQ'+(audit&&p.rows.length?' ('+audit.count+')':'');
-    if(mode==='soat-sot'){
+    if(audit&&window.KLCT)audit.flow=KLCT.build(audit,g);
+    if(nav)nav.textContent='BoQ mẫu'+(audit?.flow?' ('+audit.flow.pending+')':'');
+    if(p&&['soat-sot','klct','bao-gia'].includes(mode)&&!audit?.flow){
+      view.innerHTML='<p>Chưa tải được dữ liệu BoQ. Tải lại trang hoặc khởi động lại ứng dụng cục bộ.</p>';return;
+    }
+    if(mode==='soat-sot'||mode==='klct'){
       if(!p){
-        view.innerHTML='<h1>Rà soát BoQ</h1><p>Tạo công trình hoặc chọn bản sao lưu BoQ.</p>'+action('new','Tạo công trình','','ch')+' <button id="restoreBoq">Nhập JSON BoQ</button>';
+        view.innerHTML='<h1>BoQ mẫu</h1><p>Tạo công trình hoặc chọn bản sao lưu BoQ.</p>'+action('new','Tạo công trình','','ch')+' <button id="restoreBoq">Nhập JSON BoQ</button>';
         $('#restoreBoq').onclick=importBoq;
       }else if(!audit)view.innerHTML='<p>Chưa tải được mẫu BoQ. Khởi động lại máy chủ cục bộ và tải lại trang.</p>';
       else{
         const owner=pid;
-        BoqUI.open(view,audit,{id:owner,g,form,unlinked:issueList(p).filter(x=>!x.row).length,edit:editRow,manual:boqManual,importBackup:importBoq,save:async next=>{
+        const open=mode==='klct'?KLCT.open:BoqUI.open;
+        open(view,audit,{id:owner,g,form,unlinked:issueList(p).filter(x=>!x.row).length,edit:editRow,manual:boqManual,importBackup:importBoq,save:async next=>{
           if(owner!==pid||current()!==p)throw Error('Công trình đã thay đổi. Mở lại rà soát.');
           await save(next,owner);
         }});
@@ -467,7 +472,7 @@ window.Projects=(()=>{
     }
     if(show)model(p);
     if(view.hidden)return;
-    if(!p)view.innerHTML=`<h1>${mode==='mo-hinh'?'Mô hình 3D':'Bóc khối lượng'}</h1><p>Tạo công trình để nhập mô hình SketchUp hoặc thêm cấu kiện từ GP–TA.</p><div>${action('new','Tạo công trình','','ch')}</div>`;
+    if(!p)view.innerHTML=`<h1>${mode==='mo-hinh'?'Mô hình 3D':'KL Model'}</h1><p>Tạo công trình để nhập mô hình SketchUp hoặc thêm cấu kiện từ GP–TA.</p><div>${action('new','Tạo công trình','','ch')}</div>`;
     else renderBill(p,audit);
   }
   function render(m,data){g=data;mode=m;draw()}
@@ -522,7 +527,7 @@ window.Projects=(()=>{
       const valid=missing!==list.length;
       main.addRow([p.ten,scope,missing?'Tạm tính':'Tổng',null,null,null,null,valid?sum.T:null,null,valid?sum.truoc:null,valid?sum.sau:null,missing+' dòng chưa tính tiền. Giá GP–TA có thể gồm giá tham khảo.']).font={bold:true};
       for(const [w,cols] of [[main,[8,9,10,11]],[tasks,[7]],[hp,[7,8]]])for(const i of cols)w.getColumn(i).numFmt='#,##0';
-      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));a.download=p.ten+' - '+scope+' - Bóc khối lượng GP-TA.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));a.download=p.ten+' - '+scope+' - KL Model GP-TA.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
     }catch(err){notify('Lỗi xuất bảng. '+err.message)}
   };
   window.addEventListener('DOMContentLoaded',draw);

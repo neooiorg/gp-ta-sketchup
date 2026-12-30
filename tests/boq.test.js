@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 global.window=global;
-for(const file of ['measure','boq-source','boq','quote'])require('../'+file+'.js');
+for(const file of ['measure','boq-source','boq','klct','quote'])require('../'+file+'.js');
 const S=BoqSource;
 const g={KQ:new Map(),S:{pg:{vat:8},sua:{}},L:{ban:T=>({T,truoc:T*1.1})},unit:d=>d.unit,task:d=>d.w};
 function sample(code,family,lines,dv='m³'){
@@ -47,7 +47,9 @@ test('uncertain walls stay unassigned, source links survive decisions, duplicate
 test('manual line enters bill and quote once and reopens accepted ratios after quantity changes',()=>{
   const r=Boq.manual('E01',3,100000,'g'),p=project([r]),a=Boq.analyze(p,g);
   assert.equal(a.t.tien,300000);
-  assert.equal(Quote.summarize(p,g,null,Quote.defaults(p),0).net,330000);
+  assert.equal(Quote.summarize(p,g,null,Quote.defaults(p),0).net,0);
+  const take=KLCT.decide(a,['E01'],'take');
+  assert.equal(Quote.summarize(take,g,null,Quote.defaults(p),0).net,330000);
   const ratio=x=>x.t.soat.find(y=>y.k==='c1');
   assert.ok(ratio(a).ton);
   p.boq={sc:{c1:{key:a.checks.c1,text:'Test'}}};

@@ -33,71 +33,32 @@ window.Quote=(()=>{
       scope:'',work:'Thi công theo bảng khối lượng đính kèm',note:'Nhân công và vật tư',
       terms:'',vat:false,round:'1000',detail:true,appendix:true,extra:[]};
   }
-  function summarize(p,g,phase,c,unlinked){
-    const sections=new Map(),missing=[];
-    let used=0,count=0;
-    function add(key,heading,kind,code,label,unit,q,amount,formula){
-      if(!sections.has(key))sections.set(key,{heading,blocks:new Map(),amount:0});
-      const section=sections.get(key);
-      if(!section.blocks.has(kind))section.blocks.set(kind,new Map());
-      const tasks=section.blocks.get(kind),id=JSON.stringify([code,label,unit,Math.round(amount/q*100)]);
-      if(!tasks.has(id))tasks.set(id,{code,label,unit,q:0,raw:0,parts:[]});
-      const task=tasks.get(id);
-      task.q+=q;task.raw+=amount;task.parts.push({formula,q});
+  function summarize(p,g,phase,c,unlinked,audit){
+    const flow=audit?.flow||KLCT.build(Boq.analyze(p,g),g);
+    const {rows,net,valid,missing}=flow.totals(c.scope);
+    const sections=new Map();
+    let plus=0,n=0;
+    for(const l of valid){
+      const group=l.d.nhom==='PS'?'Công việc phát sinh':BoqSource.NHOM.find(x=>x.ma===l.d.nhom).ten;
+      if(!sections.has(l.phase))sections.set(l.phase,{heading:l.phase,blocks:new Map(),amount:0});
+      const s=sections.get(l.phase);
+      if(!s.blocks.has(group))s.blocks.set(group,new Map());
+      s.blocks.get(group).set(l.id,{code:l.id,label:l.d.ten,unit:l.d.dvt,q:l.qty,amount:l.amount,raw:l.raw,no:++n,parts:l.parts});
+      s.amount+=l.amount;
+      if(l.index!=null)plus+=l.amount;
     }
-    for(const z of p.kv)for(const row of p.rows){
-      if(row.zone!==z.id)continue;
-      const x=Measure.price(row,g),stage=row.phase||phase(x.o);
-      if(c.scope&&c.scope!==stage)continue;
-      count++;
-      const name=row.name||[x.o?.ten,x.o?.c.qc].filter(Boolean).join(' ')||row.code;
-      if(!x.total){missing.push(name);continue}
-      used++;
-      const title=x.o?.ten||'Công tác khác',lines=x.r.ct?.filter(t=>!t.d.bo&&t.r.q>0)||[];
-      if(!lines.length){
-        add(z.id,z.ten,title,'TT',name,row.dv,x.qty,x.total.truoc,x.formula);
-        continue;
-      }
-      for(const {d,r} of lines){
-        const code=r.ma.startsWith('X.')?'TT':r.ma;
-        const standard=g.S.DM[r.ma];
-        const label=[standard?.ten||g.task(d),g.S.NL[r.vt||standard?.mac]?.ten].filter(Boolean).join(' · ');
-        const q=x.qty*r.q;
-        const formula=name+' · ('+x.formula+')'+(r.q===1?'':' × '+Measure.fmt(r.q));
-        add(z.id,z.ten,title,code,label,g.unit(d)||row.dv,q,g.L.ban(x.qty*r.T,g.S.pg).truoc,formula);
-      }
-    }
-    const groups=[...sections.values()];
-    const items=groups.flatMap(s=>[...s.blocks.values()].flatMap(t=>[...t.values()]));
-    // Allocate fractional đồng by largest remainder so detail, subtotals and cover reconcile.
-    const base=Math.round(items.reduce((n,t)=>n+t.raw,0));
-    const delta=base-items.reduce((n,t)=>n+Math.floor(t.raw),0);
-    [...items].sort((a,b)=>b.raw%1-a.raw%1).forEach((t,i)=>t.amount=Math.floor(t.raw)+(i<delta?1:0));
-    let invalid=false;
-    const extra=c.extra.flatMap(e=>{
-      const q=Number(String(e.q).replace(',','.')),rate=Number(e.rate),amount=Math.round(q*rate);
-      if(!e.name.trim()||!e.unit.trim()||!(q>0&&rate>0&&Number.isSafeInteger(amount)&&amount>0)){invalid=true;return []}
-      return [{label:e.name,unit:e.unit,code:'TT',q,raw:q*rate,amount,parts:[{q,formula:e.name+' · '+Measure.fmt(q)}]}];
-    });
-    if(extra.length)groups.push({heading:'Phát sinh',blocks:new Map([['Công việc phát sinh',new Map(extra.map((e,i)=>[i,e]))]])});
-    let n=0;
-    for(const s of groups){
-      s.amount=0;
-      for(const block of s.blocks.values())for(const task of block.values()){
-        task.no=++n;s.amount+=task.amount;
-      }
-    }
-    const plus=extra.reduce((a,b)=>a+b.amount,0),net=base+plus,vat=Number(g.S.pg.vat);
-    const tax=c.vat?Math.round(net*vat/100):0,step=Number(c.round)||1,total=Math.round((net+tax)/step)*step;
-    if(!Number.isSafeInteger(total)||total<0||!Number.isSafeInteger(net))invalid=true;
-    return {groups,net,base,plus,vat,tax,total,count,used,missing,unlinked,invalid,n};
+    const vat=Number(g.S.pg.vat),tax=c.vat?Math.round(net*vat/100):0,step=Number(c.round)||1;
+    const total=Math.round((net+tax)/step)*step;
+    return {groups:[...sections.values()],net,base:net-plus,plus,vat,tax,total,count:rows.length,used:valid.length,
+      missing:missing.map(l=>l.id),unlinked,invalid:!Number.isSafeInteger(total)||total<0||!Number.isSafeInteger(net),n,
+      draft:!!(flow.pending||audit?.open.length||valid.some(l=>l.r?.estimated&&!l.r.confirmed&&!l.r.fixed))};
   }
   function cover(c,b){
     const [year,month,day]=c.date.split('-');
     const items=[];
-    if(b.used||!b.plus)items.push([c.work,b.base,c.note]);
+    if(b.base||!b.plus)items.push([c.work,b.base,c.note]);
     if(b.plus)items.push(['Công việc phát sinh theo bảng chi tiết',b.plus,'Phát sinh']);
-    const pending=[b.missing.length?b.missing.length+' dòng chưa đủ giá hoặc chưa duyệt':'',b.unlinked?b.unlinked+' đối tượng chưa ghi vào bảng bóc toàn công trình':''].filter(Boolean);
+    const pending=[b.missing.length?b.missing.length+' đầu việc KLCT chưa đủ điều kiện tính tiền':'',b.unlinked?b.unlinked+' đối tượng chưa ghi vào bảng bóc toàn công trình':''].filter(Boolean);
     const terms=c.terms.split('\n').map(l=>l.trim()).filter(Boolean);
     const project=[["Dự án",c.name],["Quy mô",c.scale],["Địa chỉ",c.address],["Chủ đầu tư",c.owner]];
     return `<div class="qBrand"><div><img alt="Gia Phú Corp" src="/vendor/gia-phu.jpg"><div class="${c.ref.length>16?'qLongRef':''}">Số: ${esc(c.ref||'…/BGXD/GPC')}</div></div>
@@ -226,14 +187,14 @@ window.Quote=(()=>{
     const check=(k,label)=>`<label class="qCheck"><input type="checkbox" name="${k}" ${c[k]?'checked':''}>${label}</label>`;
     const select=(k,label,options)=>`<label>${label}<select name="${k}">${options.map(([val,t])=>`<option value="${esc(val)}" ${c[k]===val?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
     const text=(k,label,rows,len)=>`<label>${label}<textarea name="${k}" rows="${rows}" maxlength="${len}">${esc(c[k])}</textarea></label>`;
-    const phases=[...new Set(p.rows.map(r=>r.phase||phase(g.KQ.get(r.code))))];
+    const phases=[...new Set(audit.flow.rows.map(l=>l.phase))];
     if(c.scope&&!phases.includes(c.scope))phases.push(c.scope);
     view.classList.add('quoting');
     view.innerHTML=`<div class="dau qTop"><div><h1>Báo giá</h1><p class="mut sm">${esc(p.ten)} · Gia Phú Corp · A4</p></div>
       <div class="hang"><span class="mut sm" role="status" id="qStatus">${drafts.has(id)?'Chưa lưu':p.quote?'Đã lưu':'Bản nháp'}</span>
       <button id="qSave">Lưu báo giá</button><button class="ch" id="qPrint">In / Lưu PDF</button></div></div>
       <div class="qLayout"><aside class="qEditor"><div class="qAmounts"></div>
-        ${audit?`<a class="bqNotice" href="#soat-sot">Rà soát BoQ · ${audit.count} mục cần xử lý toàn công trình · ${audit.waiting} đầu việc theo định mức →</a>`:''}
+        ${audit?`<a class="bqNotice" href="#soat-sot">BoQ mẫu · ${audit.flow.pending} chưa xử lý · ${audit.flow.skipped.length} bỏ qua · ${audit.open.length} chưa ghép →</a>`:''}
       <details open><summary>Thông tin báo giá</summary><div>
         <div class="qPair">${field('ref','Số báo giá',30)}${field('date','Ngày báo giá',10,'date')}</div>
         ${field('name','Dự án',150)}${field('owner','Chủ đầu tư')}${field('address','Địa chỉ',175)}${field('scale','Quy mô',170)}
@@ -243,24 +204,19 @@ window.Quote=(()=>{
         ${text('title','Tiêu đề',2,145)}${text('work','Hạng mục thi công',2,230)}${field('note','Ghi chú',78)}
         ${select('round','Làm tròn đến',[['1','1 đồng'],['1000','1.000 đồng'],['10000','10.000 đồng'],['100000','100.000 đồng']])}
         ${check('vat','Cộng VAT '+Number(g.S.pg.vat)+'% vào báo giá')}</div></details>
-      <details><summary>Chi phí phát sinh</summary><div><p class="mut sm">Nhập đơn giá bán trước VAT. Khoản này chỉ tính trong báo giá.</p>
-      <div id="qExtras"></div><button id="qAdd">+ Thêm phát sinh</button></div></details>
+      <a class="bqNotice" id="changeExtras" href="#soat-sot">Ghi nhận phát sinh trong BoQ mẫu →</a>
       <details><summary>Điều khoản và phụ lục</summary><div>
         ${text('terms','Điều khoản, mỗi dòng một ý',7,1150)}
         ${check('detail','Bảng đơn giá tổng hợp')}${check('appendix','Phụ lục khối lượng')}</div></details></aside>
       <div class="qViewer"><div class="qControls">
         <select id="qSection" aria-label="Phần báo giá"></select>
         <div><button id="qPrev" aria-label="Trang trước">‹</button><span id="qIndex"></span><button id="qNext" aria-label="Trang sau">›</button></div></div>
-        ${audit?.conflicts.length?'<p class="warn bqConflict">Phạm vi BoQ mâu thuẫn với bảng bóc. Tổng vẫn bao gồm các mã '+esc(audit.conflicts.join(', '))+'. Kiểm tra trước khi gửi.</p>':''}
         <div id="qAlert" role="alert" hidden></div><div class="qDesk"><div class="qFrame"><div class="qStack"></div></div></div>
       </div></div>`;
+    $('#changeExtras').onclick=()=>BoqUI.showExtras(id);
     const editor=$('.qEditor'),box=$('.qStack'),frame=$('.qFrame'),desk=$('.qDesk'),section=$('#qSection');
     let sheets=[],index=0,timer,invalid=false,disposed=false;
-    const extras=()=>{
-      $('#qExtras').innerHTML=c.extra.map((x,i)=>`<div class="qExtra"><div class="dau"><b>Phát sinh ${i+1}</b><button data-remove="${i}">Xóa</button></div>
-        ${[['name','Tên công việc'],['unit','Đơn vị'],['q','Khối lượng'],['rate','Đơn giá bán (đ)']].map(([k,t])=>`<label>${t}<input data-index="${i}" data-key="${k}" maxlength="${k==='name'?160:16}" value="${esc(x[k])}" ${['q','rate'].includes(k)?'inputmode="decimal"':''}></label>`).join('')}</div>`).join('');
-    };
-    extras();
+
     function scale(){
       if(!sheets.length||!desk.clientWidth)return;
       const width=sheets[index].offsetWidth;
@@ -282,12 +238,11 @@ window.Quote=(()=>{
     function preview(){
       clearTimeout(timer);
       if(disposed)return;
-      const b=summarize(p,g,phase,c,unlinked);
-      b.draft=!!audit?.count;
+      const b=summarize(p,g,phase,c,unlinked,audit);
       $('.qAmounts').innerHTML=`<div class="dau"><span>Trước VAT</span><b>${money(b.net)} đ</b></div>
         <div class="dau"><span>Tổng báo giá</span><strong>${money(b.total)} đ</strong></div>
-        <a href="#boc-khoi-luong">${b.used}/${b.count} dòng đã tính · ${b.n} công việc</a>
-        <p class="mut sm">Đơn giá và khối lượng cập nhật theo bảng bóc. Giá hiển thị làm tròn đến đồng.</p>
+        <a href="#klct">${b.used}/${b.count} đầu việc KLCT đã tính →</a>
+        <p class="mut sm">Chỉ tính đầu việc đã ghi nhận, đủ khối lượng và giá. Giá hiển thị làm tròn đến đồng.</p>
         ${b.missing.length||unlinked?`<p class="warn">${[b.missing.length?b.missing.length+' dòng chưa tính':'',unlinked?unlinked+' đối tượng chưa ghi vào bảng bóc':''].filter(Boolean).join(' · ')}</p>`:''}`;
       box.classList.add('qMeasuring');box.style.transform='none';
       sheets=pages(box,c,b);
@@ -296,10 +251,10 @@ window.Quote=(()=>{
       const sections=[...new Set(sheets.map(s=>s.dataset.section))];
       section.replaceChildren(...sections.map(s=>new Option(s,s)));
       show(index);
-      const msg=b.invalid?'Kiểm tra tên, đơn vị, khối lượng và giá các khoản phát sinh.':
+      const msg=b.invalid?'Kiểm tra lại giá trị KLCT.':
         !c.name.trim()||!c.title.trim()||!c.work.trim()?'Nhập đủ tên dự án, tiêu đề và hạng mục.':
         over!==-1?'Nội dung quá dài ở trang '+(over+1)+'. Hãy rút ngắn phần mô tả hoặc điều khoản.':
-        !b.total?'Chưa có giá trị để in. Kiểm tra bảng bóc hoặc bổ sung phát sinh.':'';
+        !b.total?'Chưa có giá trị để in. Ghi nhận đầu việc trong BoQ mẫu và kiểm tra KLCT.':'';
       $('#qAlert').hidden=!msg;$('#qAlert').textContent=msg;
       invalid=!!msg;$('#qPrint').disabled=invalid;
     }
@@ -311,22 +266,13 @@ window.Quote=(()=>{
     }
     editor.oninput=e=>{
       const el=e.target;
-      if(el.dataset.key)c.extra[el.dataset.index][el.dataset.key]=el.value;
-      else if(el.name){
+      if(el.name){
         c[el.name]=el.type==='checkbox'?el.checked:el.value;
         if(el.name==='scope'&&(!c.work||c.work===defaults(p).work||phases.includes(c.work))){
           c.work=c.scope||defaults(p).work;editor.querySelector('[name=work]').value=c.work;
         }
       }
       dirty();
-    };
-    $('#qAdd').onclick=()=>{
-      c.extra.push({name:'',unit:'gói',q:'1',rate:''});extras();dirty();
-      $('#qExtras .qExtra:last-child input').focus();
-    };
-    $('#qExtras').onclick=e=>{
-      if(e.target.dataset.remove==null)return;
-      c.extra.splice(Number(e.target.dataset.remove),1);extras();dirty();
     };
     $('#qPrev').onclick=()=>show(index-1);
     $('#qNext').onclick=()=>show(index+1);

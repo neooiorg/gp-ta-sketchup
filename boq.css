@@ -11,6 +11,9 @@
 .bqTabs{display:flex;gap:8px;flex-wrap:wrap;padding-block:4px}
 .bqTabs button{flex:none}
 .bqPane{display:block}
+.bqHint{max-width:none}
+#projectView .bqExtraLinks button{white-space:normal}
+.bqPane .bqTools+.dau{margin-top:8px}
 .bqPane>p,.bqPane>.dau{margin-bottom:14px}
 .bqSrc .hang button{white-space:normal}
 .bqInline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px;background:var(--sheet);border-left:2px solid var(--acct);font-size:14px}
@@ -27,9 +30,9 @@
 .bqPane h3{margin-top:20px;padding:14px 0 10px;border-bottom:2px solid var(--ink);display:flex;align-items:center;gap:14px}
 .bqPane h3 small{margin-left:auto}
 .bqItem,.bqSrc{border-bottom:1px solid var(--line)}
-#projectView .bqItem>button{display:grid;align-items:center;grid-template-columns:52px 1fr 140px 160px 145px 20px;text-align:left;width:100%;gap:10px;white-space:normal;padding:14px 12px;border:none;border-radius:0;background:var(--sheet);color:var(--ink);font-size:15px}
-#projectView .bqItem>button:hover,#projectView .bqItem>button[aria-expanded=true],#projectView .bqStats button:hover{background:color-mix(in srgb,var(--ink) 8%,var(--sheet))}
-.bqItem>button>span:is(:nth-child(3),:nth-child(4)){text-align:right}
+#projectView .bqLine>button{display:grid;align-items:center;grid-template-columns:48px 1fr 125px 135px 16px;text-align:left;width:100%;gap:10px;white-space:normal;padding:14px 12px;border:none;border-radius:0;background:var(--sheet);color:var(--ink);font-size:15px}
+#projectView .bqLine>button:hover,#projectView .bqLine>button[aria-expanded=true],#projectView .bqStats button:hover{background:color-mix(in srgb,var(--ink) 8%,var(--sheet))}
+.bqLine>button>span:is(:nth-child(3),:nth-child(4)){text-align:right}
 .bqCode{color:var(--mut)}
 .bqPill{justify-self:end;padding:3px 7px;border:1px solid var(--line);border-radius:4px;color:var(--mut);font-size:13px;white-space:nowrap}
 .bqPill.hot{color:var(--acct);border-color:color-mix(in srgb,var(--acct) 45%,transparent)}
@@ -46,12 +49,38 @@
 .bqStats b{font-size:19px}
 .bqTools{grid-template-columns:1fr 1fr}
 .bqTools input{grid-column:span 2}
-#projectView .bqItem>button{grid-template-columns:40px minmax(0,1fr) auto;gap:8px;padding:12px 8px;font-size:14px}
-.bqItem>button>span:nth-child(3){grid-column:1/3;text-align:left!important}
-.bqItem>button>span:nth-child(5){grid-column:3;grid-row:1}
-.bqItem>button>span:last-child{display:none}
+#projectView .bqLine>button{grid-template-columns:40px minmax(0,1fr) auto;gap:8px;padding:12px 8px;font-size:14px}
+.bqLine>button>span:nth-child(3){grid-column:1/3;text-align:left!important}
+.bqLine>button>span:nth-child(4){grid-column:3;grid-row:1}
+.bqLine>button>span:last-child{display:none}
 .bqMore{padding:12px}
 .bqStrip{gap:4px 12px}
 .bqStrip b{width:100%}
 .bqStrip strong{margin:4px 0 0;width:100%}
+}
+
+.bqGroup,.bqLine,.bqDecide{display:flex;align-items:center;gap:8px}
+.bqGroup{flex-wrap:wrap;justify-content:space-between;border-bottom:2px solid var(--ink);padding:18px 0 10px}
+.bqGroup h3{margin:0;border:0;padding:0}
+.bqLine{background:var(--sheet)}
+.bqLine>button{flex:1}
+.bqDecide{padding-right:12px;flex:none}
+#projectView .bqDecide .isTaken{color:light-dark(#145737,#92e0bb);border-color:currentColor;background:light-dark(#e1f5eb,#16382e)}
+#projectView .bqDecide .isSkipped{background:var(--ink);color:var(--bg)}
+.bqItem[data-choice=skip] .bqLine>button>span{color:var(--mut)}
+.bqLine .bqPill{font-size:12px}
+.klRows{display:grid;align-content:start}
+#projectView .klRow{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1.2fr 1.2fr;gap:12px;text-align:right;align-items:center;white-space:normal;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 12px;background:var(--sheet)}
+#projectView .klHead{background:var(--bg);color:var(--mut);font-size:14px}
+#projectView button.klRow:hover{background:color-mix(in srgb,var(--ink) 7%,var(--sheet))}
+.klRow>:first-child{text-align:left}
+.klRow small{display:block;color:var(--mut)}
+@media(max-width:960px){
+.bqLine{display:block}
+.bqDecide{padding:0 10px 12px}
+.bqDecide button{flex:1}
+#projectView .klHead{display:none}
+#projectView .klRow{grid-template-columns:1fr 1fr;text-align:left}
+.klRow>:first-child{grid-column:span 2}
+.klRow [data-title]::before{display:block;content:attr(data-title);font-weight:400;color:var(--mut);font-size:12px}
 }

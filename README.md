@@ -2,21 +2,23 @@
 
 Ứng dụng chạy cục bộ trên Windows để xem mô hình SketchUp, đo bóc cấu kiện AISu, tính theo thư viện GP–TA và xuất Excel. Bạn cũng có thể chọn mẫu trong thư viện và nhập khối lượng thủ công.
 
-## Rà soát BoQ trong khi bóc
+## KL Model → BoQ mẫu → KLCT → Báo giá
 
-Ngay khi nhập mô hình, thêm dòng hoặc sửa số đo, **Bóc khối lượng** hiển thị mã BoQ ứng với từng nguồn. Mở một dòng để xem các đầu việc liên quan. Trong **Rà soát BoQ**, chọn một mã để xem các nguồn, vị trí 3D khi có cảnh, đơn vị và chi phí trực tiếp. Các số liệu BoQ luôn tính cho toàn công trình, kể cả khi bảng bóc đang lọc tầng.
+**KL Model** lưu số đo gốc và giá tham chiếu. Mở dòng để xem công tác tương ứng trong BoQ mẫu. Chọn **Chưa ghép** để xử lý các nguồn chưa rõ loại hoặc quy cách.
 
-Mẫu Gia Phú ngày 30/12/2026 trong `boq-source.js` giữ 265 mã, 20 nhóm, 35 câu hỏi, 6 số liệu, 17 hồ sơ và 31 tỷ lệ của bộ BoQ gốc. `boq.js` ghép nguồn GP–TA theo họ cấu kiện, mã công tác, quy cách và tầng. Kiểm tra **Chưa ghép** trước khi bổ sung thủ công. Ghép mã chỉ phân loại. **Bổ sung khối lượng** tạo một dòng mới trong bảng bóc và sẽ tăng giá khi có đơn giá. Nhập số thập phân bằng dấu phẩy.
+**BoQ mẫu** giữ 265 mã thuộc 20 nhóm, 35 câu hỏi, 6 số liệu, 17 hồ sơ và 31 tỷ lệ của mẫu Gia Phú. Bắt đầu ở trạng thái **Chưa xử lý**. **Ghi nhận** đưa từng đầu việc vào KLCT. **Bỏ qua** loại mục đó khỏi KLCT và báo giá, vẫn giữ dữ liệu nguồn. Bấm lại **Ghi nhận** để khôi phục. Có thể thao tác hàng loạt theo nhóm trong bộ lọc hiện tại. **Ghi nhận các mục đã ghép** chỉ chọn mã có nguồn chưa được xử lý. Các tỷ lệ soát chéo vẫn dùng khối lượng chưa xử lý, bỏ qua phần đã loại.
 
-Chọn **Phạm vi** để xác định những mục không có, **Soát chéo** để đối chiếu tỷ lệ và hiệu chỉnh số liệu đầu vào. Diện tích sàn gợi ý chỉ cộng các dòng sàn mô hình có số đo, trừ mái. Cảnh báo và xác nhận tạm tính được tính lại khi nguồn thay đổi. Tổng BoQ dùng chi phí trực tiếp đã ghép đủ giá. Bảng bóc và báo giá vẫn giữ các dòng đủ giá, kể cả khi đang chờ ghép hoặc mâu thuẫn phạm vi.
+**KLCT** hiển thị nguồn, điều chỉnh, khối lượng chốt, đơn giá bán trước VAT và thành tiền. Bấm vào dòng để nhập tổng khối lượng mới hoặc chỉnh đơn giá trực tiếp riêng. Để trống để theo nguồn. Các mục đã ghi nhận sẽ cập nhật khi thay đổi nguồn. KLCT lấy đơn giá trực tiếp bình quân theo khối lượng trước khi áp dụng quy tắc giá. Dòng thiếu khối lượng, thiếu giá hoặc ngoài phạm vi chưa được cộng tiền.
+
+**Phát sinh** trong BoQ mẫu dùng giá bán trước VAT và cũng cần ghi nhận. Phát sinh cũ được giữ để người dùng chọn lại.
 
 **Nhập JSON BoQ** đọc `du-lieu-cong-trinh.json` trong ZIP. Chọn công trình cần tạo bản sao mới, không ghi đè dự án đang mở. Bản sao không có cảnh 3D. Khi dùng trên web, dự án nhập sẽ được lưu chung. **Xuất Excel BoQ** tạo bảng rà soát kèm các nguồn và số liệu đối chiếu.
 
 ## Báo giá Gia Phú
 
-Chọn công trình rồi mở **Báo giá** cạnh **Bóc khối lượng**. Nhập số báo giá, thông tin khách hàng, phạm vi công việc và các khoản phát sinh nếu có. Mặc định giá chưa bao gồm VAT và tổng tiền được làm tròn đến nghìn đồng. Khi bật VAT, ứng dụng dùng tỷ lệ trong **Quy tắc giá**.
+Chọn công trình rồi mở **Báo giá** cạnh **KLCT**. Nhập số báo giá, thông tin khách hàng, phạm vi công việc. Quản lý khoản phát sinh trong **BoQ mẫu**. Mặc định giá chưa bao gồm VAT và tổng tiền được làm tròn đến nghìn đồng. Khi bật VAT, ứng dụng dùng tỷ lệ trong **Quy tắc giá**.
 
-**Lưu báo giá** lưu thiết lập và phát sinh trong công trình. Khối lượng và đơn giá vẫn cập nhật theo bảng bóc và thư viện. Chọn **In / Lưu PDF** để giữ bản A4 tại thời điểm gửi khách. Có thể bật hoặc tắt bảng đơn giá tổng hợp và phụ lục khối lượng trong phần **Điều khoản và phụ lục**.
+**Lưu báo giá** lưu thiết lập trong công trình. Khối lượng và đơn giá cập nhật theo KLCT. Chọn **In / Lưu PDF** để giữ bản A4 tại thời điểm gửi khách. Có thể bật hoặc tắt bảng đơn giá tổng hợp và phụ lục khối lượng trong phần **Điều khoản và phụ lục**.
 
 Kiểm tra cảnh báo tạm tính trước khi gửi. Các đối tượng chưa ghi vào bảng bóc và các dòng chưa đủ điều kiện tính giá chưa được cộng vào báo giá.
 

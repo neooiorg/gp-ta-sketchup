@@ -102,18 +102,35 @@ window.Boq=(()=>{
           r.confirmed=b.approved?.[id]===r.key;
           if(!r.confirmed)estimates.push(id);
         }
-        if(!S.canBoc(d,ct)||r.xl)conflicts.push(id);
+
       }
     }
-    const rec=id=>records[id];
-    const first=S.tongHop(S.DONG,rec,ct,b.ng);
+    // Keep measured quantities immutable. Replacements are separate project decisions.
+    for(const d of S.DONG){
+      const r=records[d.id],choice=b.choices?.[d.id],fixed=b.adjust?.[d.id];
+      r.choice=['take','skip','pending'].includes(choice)?choice:r.xl?'skip':'pending';
+      r.original=r.kl;r.originalRate=r.dg;
+      if(Number.isFinite(fixed?.qty)&&fixed.qty>0){r.fixed=fixed.qty;r.kl=fixed.qty}
+      if(Number.isFinite(fixed?.rate)&&fixed.rate>0){r.rate=fixed.rate;r.dg=fixed.rate}
+      if(r.fixed||r.rate)r.amount=r.kl&&r.dg?r.kl*r.dg:undefined;
+      r.memo=typeof fixed?.memo==='string'?fixed.memo:'';
+      if(r.choice!=='skip'&&choice)r.xl='';
+    }
+    // Keep pending measurements in the model checks, exclude explicitly skipped work.
+    const rec=id=>records[id],review=id=>rec(id).choice==='skip'?{xl:rec(id).xl||'Bỏ qua',gc:rec(id).gc||'Bỏ qua'}:rec(id);
+
+    const first=S.tongHop(S.DONG,review,ct,b.ng);
     for(const c of first.soat){
       const key=JSON.stringify([c.a,c.b,c.lo,c.hi]);
       checks[c.k]=key;
       if(b.sc?.[c.k]?.key===key)ct.sc[c.k]=b.sc[c.k].text;
     }
-    const t=S.tongHop(S.DONG,rec,ct,b.ng);
-    for(const d of S.DONG)rec(d.id).status=S.trangThai(d,rec(d.id),ct);
+    const t=S.tongHop(S.DONG,review,ct,b.ng);
+    for(const d of S.DONG){
+      const r=rec(d.id);
+      r.status=r.choice==='skip'?'Bỏ qua':S.trangThai(d,r,ct);
+      if(r.status==='KIỂM LẠI'||r.choice==='take'&&!S.canBoc(d,ct))conflicts.push(d.id);
+    }
     const waiting=estimates.filter(id=>rec(id).status==='Đủ').length;
     const count=t.ton+t.scTon+open.length+waiting;
     return {p,b,ct,auto,suggest,records,t,checks,open,outside,parts,mapped,count,conflicts,estimates,waiting,matched:Object.keys(links).length};
