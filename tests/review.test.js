@@ -88,6 +88,7 @@ test('web saves a scene and a fresh browser opens it for 3D and review without t
     const next=await open();
     await next.locator('#skp .tags input').first().waitFor({state:'attached'});
     assert.equal(await next.locator('#filename').innerText(),'test.skp');
+    await checkToolbar(next);
     await next.evaluate(()=>location.hash='boc-khoi-luong');
     await next.locator('.locateRow').click();
     await next.locator('.rvPin').first().waitFor();
@@ -96,3 +97,30 @@ test('web saves a scene and a fresh browser opens it for 3D and review without t
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 });
+
+async function checkToolbar(page){
+  await page.evaluate(()=>document.fonts.ready);
+  for(const theme of ['dark','light']){
+    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    for(const width of [1280,375]){
+      await page.setViewportSize({width,height:800});
+      const result=await page.locator('#skp .tools').evaluate(tools=>{
+        const canvas=document.querySelector('#skp canvas').getBoundingClientRect();
+        const luminance=color=>{
+          const [r,g,b]=color.match(/[\d.]+/g).map(Number).map(x=>x/255)
+            .map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+          return .2126*r+.7152*g+.0722*b;
+        };
+        return [...tools.querySelectorAll('button')].map(btn=>{
+          const box=btn.getBoundingClientRect(),s=getComputedStyle(btn);
+          const a=luminance(s.color),b=luminance(s.backgroundColor);
+          return {name:btn.textContent,inside:box.bottom<=canvas.top&&box.right<=canvas.right+1,
+            opaque:!s.backgroundColor.startsWith('rgba'),contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+        });
+      });
+      assert.equal(result.length,5);
+      for(const btn of result)assert.ok(btn.inside&&btn.opaque&&btn.contrast>=4.5,theme+' '+width+' '+JSON.stringify(btn));
+    }
+  }
+  await page.setViewportSize({width:1280,height:800});
+}

@@ -11,15 +11,17 @@ root.innerHTML=`
 </div>
 <div class="err" role="alert" hidden></div>
 <div class="workspace">
-  <div class="stage">
+  <div class="viewer">
     <div class="row tools" hidden>
       <button id="iso">Góc 3D</button><button id="topSKP">Từ trên</button><button id="fit">Vừa khung</button>
       <button id="edges" aria-pressed="true">Nét cạnh</button><button id="full">Toàn màn hình</button>
     </div>
+    <div class="stage">
     <div class="panel" role="status">
       <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M32 4 57 18 57 46 32 60 7 46 7 18Z M7 18l25 14 25-14 M32 32v28 M19 11l26 14v14l-13 7-12-7V25l25-14"/></svg>
       <strong>Kéo thả tệp SketchUp vào đây</strong><p>Tệp .skp tối đa 200 MB</p>
       <button id="pick" class="chinh">Chọn tệp trên máy</button>
+    </div>
     </div>
   </div>
   <aside class="side">
@@ -112,8 +114,7 @@ function fit(direction){
   camera.lookAt(center);controls.update();
   camera.updateMatrixWorld();
   const ext=bounds.clone().applyMatrix4(camera.matrixWorldInverse).getSize(new T.Vector3());
-  const usable=Math.max(.52,1-2*($('.tools').offsetHeight+22)/stage.clientHeight);
-  camera.top=.5*Math.max(ext.y/usable,1.12*ext.x*stage.clientHeight/Math.max(1,stage.clientWidth),span*.01);
+  camera.top=.56*Math.max(ext.y,ext.x*stage.clientHeight/Math.max(1,stage.clientWidth),span*.01);
   camera.bottom=-camera.top;
   resize();
 }
