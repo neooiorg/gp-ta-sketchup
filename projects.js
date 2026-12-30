@@ -122,6 +122,7 @@ window.Projects=(()=>{
       if(price&&!rate)throw Error('Kiểm tra đơn giá trực tiếp.');
       const row=Boq.manual(id,q,rate,fd.get('zone'),fd.get('note'));
       if(p!==current())throw Error('Công trình đã thay đổi. Mở lại đầu việc.');
+      if(old&&old.d.q===q&&Boq.rowOrigin(old,p)==='imported')row.boqOrigin='json';
       const rows=old?p.rows.map(r=>r===old?{...row,id:r.id}:r):[...p.rows,row];
       await save({...p,rows},owner);
     });
@@ -406,7 +407,7 @@ window.Projects=(()=>{
     const item=x=>{
       const {row,qty,ban,total,o,reason}=x,show=row.id===expanded;
       const review=row.pending&&canReview(p,row);
-      const line=`<button type="button" class="billLine" id="r${esc(row.id)}" data-action="expand" data-row="${esc(row.id)}" aria-expanded="${show}"><span><strong>${esc(row.name||o&&title(o)||row.code)}</strong><small>${esc(row.code)} · ${row.ids?row.ids.length+' đối tượng':'Thủ công'}${row.edited?' · Đã sửa':''}${audit?' · BoQ '+([...(audit.mapped.get(row.id)||[])].join(', ')||(audit.outside.some(s=>s.row===row)?'ngoài mẫu':'chưa ghép')):''}${row.note?.includes('Ước tính tầng')?' · Tầng theo cao độ':row.note?.includes('Thiếu nhãn tầng')?' · Tầng dự phòng':''}</small></span><span>${M.fmt(qty)} ${esc(row.dv)}</span><span>${ban?cash(ban.truoc):'<small class="warn">'+esc(reason)+'</small>'}</span><b>${review?'':total?cash(total.truoc):'—'}</b><span>${show?'−':'+'}</span></button>`;
+      const line=`<button type="button" class="billLine" id="r${esc(row.id)}" data-action="expand" data-row="${esc(row.id)}" aria-expanded="${show}"><span><strong>${esc(row.name||o&&title(o)||row.code)}</strong><small>${esc(row.code)} · ${row.boqId&&audit?Boq.originNames[Boq.rowOrigin(row,p)]:row.ids?row.ids.length+' đối tượng':'Thủ công'}${row.edited?' · Đã sửa':''}${audit?' · BoQ '+([...(audit.mapped.get(row.id)||[])].join(', ')||(audit.outside.some(s=>s.row===row)?'ngoài mẫu':'chưa ghép')):''}${row.note?.includes('Ước tính tầng')?' · Tầng theo cao độ':row.note?.includes('Thiếu nhãn tầng')?' · Tầng dự phòng':''}</small></span><span>${M.fmt(qty)} ${esc(row.dv)}</span><span>${ban?cash(ban.truoc):'<small class="warn">'+esc(reason)+'</small>'}</span><b>${review?'':total?cash(total.truoc):'—'}</b><span>${show?'−':'+'}</span></button>`;
       return (review?`<div class="pendingEntry">${line}${action('edit','Xem vị trí',row.id,'locateRow')}</div>`:line)+(show?(audit?BoqUI.inline(audit,row):'')+details(x):'');
     };
     const has=list.some(x=>x.total);

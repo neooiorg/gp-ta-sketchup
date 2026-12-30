@@ -29,14 +29,30 @@ window.Boq=(()=>{
     if(['bộ','cái','bể'].includes(unit)&&['bộ','cái','bể'].includes(s.dv))return s.q;
     return null;
   }
+  const originNames={model:'KL Model',template:'Chỉ có trong mẫu',imported:'BoQ nhập',manual:'Nhập tay',fixed:'Chốt tay',mixed:'Nhiều nguồn'};
+  function rowOrigin(row,p){
+    if(row.boqId){
+      // Older backups predate the source marker. Their import zone and journal identify the rows.
+      if(row.boqOrigin==='manual')return 'manual';
+      const imported=row.boqOrigin==='json'||p.boq?.source?.nhatky?.[row.boqId]||
+        p.kv.some(z=>z.id===row.zone&&z.ten==='BoQ nhập từ JSON');
+      return imported?'imported':'manual';
+    }
+    return row.ids?.length&&!row.issueKey?'model':'manual';
+  }
+  function quantityOrigin(parts){
+    const kinds=new Set(parts.filter(s=>s.kl>0&&!s.costOnly).map(s=>s.origin));
+    return kinds.size>1?'mixed':kinds.values().next().value||'template';
+  }
   function collect(p,g){
     const parts=[],zones=new Map(p.kv.map(z=>[z.id,z.ten]));
     for(const row of p.rows){
       const {o,r,qty,total,reason}=Measure.price(row,g),zone=zones.get(row.zone)||'';
       const f=o?.c.f?.replace(/^F-/,'')||'',name=row.name||[o?.ten,o?.c.qc].filter(Boolean).join(' ')||row.code;
       const x={n:name,t:o?.ten||'',k:families[f]||'',m:f==='STR-016'||isRoof(zone)};
+      const origin=rowOrigin(row,p);
       function push(key,ma,task,q,dv,amount){
-        const s={row,zone,name,key,ma,task,q,dv,amount:total?amount:null,reason};
+        const s={row,zone,name,key,ma,task,q,dv,origin,amount:total?amount:null,reason};
         const auto=route(f,x,ma,row);
         const pick=row.boqMap?.[key]||auto;
         s.costOnly=typeof pick==='string'&&pick.startsWith('+');
@@ -110,8 +126,10 @@ window.Boq=(()=>{
       const r=records[d.id],choice=b.choices?.[d.id],fixed=b.adjust?.[d.id];
       r.choice=['take','skip','pending'].includes(choice)?choice:r.xl?'skip':'pending';
       r.original=r.kl;r.originalRate=r.dg;
+      r.sourceOrigin=quantityOrigin(r.src);
       if(Number.isFinite(fixed?.qty)&&fixed.qty>0){r.fixed=fixed.qty;r.kl=fixed.qty}
       if(Number.isFinite(fixed?.rate)&&fixed.rate>0){r.rate=fixed.rate;r.dg=fixed.rate}
+      r.origin=r.fixed?'fixed':r.sourceOrigin;
       if(r.fixed||r.rate)r.amount=r.kl&&r.dg?r.kl*r.dg:undefined;
       r.memo=typeof fixed?.memo==='string'?fixed.memo:'';
       if(r.choice!=='skip'&&choice)r.xl='';
@@ -135,13 +153,13 @@ window.Boq=(()=>{
     const count=t.ton+t.scTon+open.length+waiting;
     return {p,b,ct,auto,suggest,records,t,checks,open,outside,parts,mapped,count,conflicts,estimates,waiting,matched:Object.keys(links).length};
   }
-  return {analyze,toUnit,byId};
+  return {analyze,toUnit,byId,rowOrigin,originNames};
 })();
 
 window.Boq.manual=(id,q,unitCost,zone,note='')=>{
   const d=Boq.byId.get(id);
   if(!d||!(q>0&&Number.isFinite(q))||unitCost!=null&&(!(unitCost>0)||!Number.isSafeInteger(Math.round(unitCost*q))))throw Error('Kiểm tra khối lượng và đơn giá.');
-  return {id:Measure.uid(),boqId:id,code:'BoQ-'+id,kind:'manual',direct:true,d:{q},unitCost,zone,dv:d.dvt,name:d.ten,note,
+  return {id:Measure.uid(),boqId:id,boqOrigin:'manual',code:'BoQ-'+id,kind:'manual',direct:true,d:{q},unitCost,zone,dv:d.dvt,name:d.ten,note,
     phase:d.gd==='1. Cọc'?'Phần cọc':d.gd==='3. Hoàn thiện'?'Hoàn thiện cơ bản':'Phần thô'};
 };
 window.Boq.restore=source=>{
@@ -153,7 +171,7 @@ window.Boq.restore=source=>{
   for(const {k} of S.SOLIEU)if(Number.isFinite(c.so?.[k]))b.so[k]=c.so[k];
   for(const {k} of S.HOSO)if(c.hs?.[k])b.hs[k]={tt:text(c.hs[k].tt),gc:text(c.hs[k].gc)};
   for(const [id,r] of Object.entries(ds)){
-    if(r.kl!=null)rows.push(Boq.manual(id,r.kl,r.dg??null,zone,text(r.nk?.tu||r.bt)));
+    if(r.kl!=null)rows.push({...Boq.manual(id,r.kl,r.dg??null,zone,text(r.nk?.tu||r.bt)),boqOrigin:'json'});
     if(r.gc||r.xl)b.notes[id]={xl:text(r.xl),gc:text(r.gc)};
   }
   const p={ten:'BoQ · '+text(c.ten).slice(0,120),kv:[{id:zone,ten:'BoQ nhập từ JSON'}],rows,boq:b};

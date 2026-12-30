@@ -66,3 +66,28 @@ test('restore keeps BoQ IDs, price mode and scope conflicts in an independent pr
   assert.equal(a.records.E13.status,'KIỂM LẠI');
   assert.throws(()=>Boq.restore({...src,dong:{ZZ00:{kl:2}}}));
 });
+
+test('quantity origin follows contributing rows independently of status and price',()=>{
+  const saved=Boq.restore({thongtin:{ten:'Import'},dong:{E01:{kl:2,dg:100}}});
+  const get=()=>Boq.analyze(saved,g).records.E01;
+  assert.equal(get().origin,'imported');
+  delete saved.rows[0].boqOrigin;
+  assert.equal(get().origin,'imported');
+  const floor=sample('slab-origin','STR-015',[['AF.32310',1,100,'m³'],['AF.61711',75,500,'kg']]);
+  floor.ids=['123'];
+  const slab=Boq.analyze(project([floor]),g);
+  assert.equal(slab.records.E12.origin,'model');
+  assert.ok(slab.records.E12.estimated);
+  assert.equal(slab.records.E01.origin,'template');
+  saved.rows.push(Boq.manual('E01',1,null,saved.kv[0].id));
+  assert.equal(get().origin,'mixed');
+  saved.boq.adjust={E01:{rate:700}};
+  assert.equal(get().origin,'mixed');
+  saved.boq.adjust.E01.qty=4;
+  assert.equal(get().origin,'fixed');
+  assert.equal(get().sourceOrigin,'mixed');
+  assert.equal(get().original,3);
+  saved.boq.choices={E01:'skip'};
+  assert.equal(get().origin,'fixed');
+  assert.equal(Boq.rowOrigin({ids:['4'],issueKey:'skp:4'},saved),'manual');
+});

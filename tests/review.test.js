@@ -46,6 +46,10 @@ test('review a grouped SketchUp row, cancel, restore and approve it',{skip:!chro
     assert.equal(docs['projects/test'].rows[0].pending,false);
     assert.deepEqual(docs['projects/test'].rows[0].ids,['11','22']);
     await page.locator('.bqStrip').click();
+    assert.equal(await page.locator('[data-bq=toggle][data-v=E07] .bqOrigin').innerText(),'KL Model');
+    await page.getByLabel('Nguồn khối lượng',{exact:true}).selectOption('model');
+    assert.equal(await page.locator('.bqItem [data-origin-kind=template]').count(),0);
+    await page.getByLabel('Nguồn khối lượng',{exact:true}).selectOption('');
     await page.locator('[data-bq="toggle"][data-v="E07"]').click();
     await page.locator('.bqMore [data-bq="source"]').first().click();
     await pins.first().waitFor();
@@ -236,6 +240,7 @@ test('model to BoQ follows the selected source, preserves group totals and separ
     assert.equal(await el('.bqItem').count(),1);
     await click('[data-bq=qty][data-v=empty]');
     assert.equal(await el('[data-bq=toggle][data-v=E01]').count(),0);
+    assert.equal(await el('[data-bq=toggle][data-v=E02] .bqOrigin').innerText(),'Chỉ có trong mẫu');
     await click('.bqAdd[data-v=E02]');
     await el('#projectDialog [name=qty]').fill('12,5');
     await el('#projectDialog [name=rate]').fill('50000');
@@ -244,6 +249,7 @@ test('model to BoQ follows the selected source, preserves group totals and separ
     await click('[data-bq=qty][data-v=""]');
     assert.match(await el('[data-bq=toggle][data-v=E02]').innerText(),/Đã có/);
     assert.equal(docs['projects/test'].boq.adjust.E02.qty,12.5);
+    assert.equal(await el('[data-bq=toggle][data-v=E02] .bqOrigin').innerText(),'Chốt tay');
     assert.equal(await el('.bqItem').count(),265);
     await click('.bqPath a[href="#boc-khoi-luong"]');
     await el('#billFloor').selectOption('m');

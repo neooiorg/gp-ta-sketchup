@@ -6,6 +6,8 @@
 
 **KL Model** lưu số đo gốc và giá tham chiếu. Chọn **Rà soát BoQ** để mở toàn bộ 265 đầu việc, gồm cả những mục chưa có khối lượng. Để kiểm tra một cấu kiện, mở dòng rồi chọn mã BoQ. Bạn sẽ thấy phần đóng góp của dòng đó và tổng nguồn trên tất cả các tầng. Mở từng tầng để đối chiếu hoặc chọn **Về dòng KL Model**.
 
+**Nguồn khối lượng** cho biết số liệu của mỗi mã đến từ đâu. Mã và tên đều lấy từ mẫu BoQ. **KL Model** gồm số đo từ mô hình và khối lượng tính theo định mức từ các số đo đó. **Chỉ có trong mẫu** là mục chưa có số liệu. **BoQ nhập** là dữ liệu từ tệp JSON. **Nhập tay** là dòng người dùng thêm thủ công. **Chốt tay** thay số dùng để tính nhưng vẫn giữ số gốc. Chọn bộ lọc nguồn hoặc mở một dòng **Nhiều nguồn** để xem các phần đóng góp.
+
 **Bảng BoQ** ưu tiên các nhóm có số đo. Chọn **Đã có**, **Tạm tính**, **Chưa có**, **Bỏ qua** hoặc **Ngoài phạm vi** để lọc nhanh. **Bổ sung** mở biểu mẫu nhập khối lượng và đơn giá. Chỉ khi bấm **Ghi nhận vào KLCT** thì dữ liệu mới được lưu. **Chờ ghép** liệt kê từng công tác cần chọn mã. Một cấu kiện có thể gồm nhiều công tác và nhiều dòng có thể cùng góp vào một mã. Vào **Phát sinh & kiểm tra** để soát chéo, xem phạm vi, hồ sơ và tổng hợp.
 
 **BoQ mẫu** giữ 265 mã thuộc 20 nhóm, 35 câu hỏi, 6 số liệu, 17 hồ sơ và 31 tỷ lệ của mẫu Gia Phú. Bắt đầu ở trạng thái **Chưa xử lý**. **Ghi nhận** đưa từng đầu việc vào KLCT. **Bỏ qua** loại mục đó khỏi KLCT và báo giá, vẫn giữ dữ liệu nguồn. Bấm lại **Ghi nhận** để khôi phục. Có thể thao tác hàng loạt theo nhóm trong bộ lọc hiện tại. Nút ghi nhận hàng loạt chỉ lấy các mục đã ghép, chưa xử lý và trong phạm vi đang hiển thị. Các tỷ lệ soát chéo vẫn dùng khối lượng chưa xử lý, bỏ qua phần đã loại.

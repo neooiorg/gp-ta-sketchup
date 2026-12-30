@@ -19,14 +19,14 @@
 .bqTabs button,.bqSrc button,.bqMore button,.bqMore .nut{border-color:var(--line);font-size:14px;padding:7px 12px;min-height:38px}
 .bqTabs button.ch{border-color:var(--ink)}
 .bqPane{padding-bottom:64px}
-.bqTools{display:grid;grid-template-columns:2fr 1.4fr 1fr;gap:10px}
+.bqTools{display:grid;grid-template-columns:1.8fr 1.35fr 1fr 1fr;gap:10px}
 .bqTools>*{width:100%}
 .bqPane>h3{margin-top:20px;padding:14px 0 10px;border-bottom:2px solid var(--ink);display:flex;align-items:center;gap:14px}
 .bqPane h3 small{margin-left:auto}
 .bqItem,.bqSrc{border-bottom:1px solid var(--line)}
-#projectView .bqLine>button{display:grid;align-items:center;grid-template-columns:48px 1fr 125px 135px 16px;text-align:left;width:100%;gap:10px;white-space:normal;padding:14px 12px;border:none;border-radius:0;background:var(--sheet);color:var(--ink);font-size:15px}
+#projectView .bqLine>button{display:grid;align-items:center;grid-template-columns:var(--boq-columns);text-align:left;width:100%;gap:10px;white-space:normal;padding:14px 12px;border:none;border-radius:0;background:var(--sheet);color:var(--ink);font-size:15px}
 #projectView .bqLine>button:hover,#projectView .bqLine>button[aria-expanded=true]{background:color-mix(in srgb,var(--ink) 8%,var(--sheet))}
-.bqLine>button>span:is(:nth-child(3),:nth-child(4)){text-align:right}
+.bqLine .bqAmount{text-align:right;font-weight:550}
 .bqCode{color:var(--mut)}
 .bqPill{justify-self:end;padding:3px 7px;border:1px solid var(--line);border-radius:4px;color:var(--mut);font-size:13px;white-space:nowrap}
 .bqPill.hot{color:var(--acct);border-color:color-mix(in srgb,var(--acct) 45%,transparent)}
@@ -39,10 +39,10 @@
 #projectDialog [data-bq=jump]{white-space:normal;margin-bottom:6px}
 @media(max-width:850px){
 .bqTools{grid-template-columns:1fr 1fr}
-.bqTools input{grid-column:span 2}
+.bqTools>*{font-size:14px}
 #projectView .bqLine>button{grid-template-columns:40px minmax(0,1fr) auto;gap:8px;padding:12px 8px;font-size:14px}
-.bqLine>button>span:nth-child(3){grid-column:1/3;text-align:left!important}
-.bqLine>button>span:nth-child(4){grid-column:3;grid-row:1}
+.bqLine .bqAmount{grid-column:1/3;grid-row:2;text-align:left}
+.bqLine .bqQty{grid-column:3;grid-row:2}
 .bqLine>button>span:last-child{display:none}
 .bqMore{padding:12px}
 }
@@ -110,7 +110,7 @@
 #projectView .bqTabs button{padding-inline:6px}
 .bqContext span{overflow-wrap:anywhere}
 .bqLine>button>span:nth-child(2){grid-column:2/-1}
-#projectView .bqLine>button>span:nth-child(4){grid-row:2}
+#projectView .bqLine>button>.bqOrigin{grid-row:2}
 .bqSrc .hang{width:100%}
 #projectView .bqInline button{width:100%}
 #projectView .bqInline{flex-direction:column;align-items:stretch}
@@ -165,11 +165,10 @@
 .bqQuantities button:not([data-v=""])::before,.bqQty::before{content:"";display:inline-block;border-radius:50%;width:7px;height:7px;background:var(--dot,var(--mut))}
 .bqLine .bqQty{display:flex;align-items:center;gap:6px;color:var(--dot,var(--mut));font-size:13px;border:none}
 #projectView .bqDecide .bqAdd{border-color:transparent;color:var(--acct)}
-.bqDecide{width:322px;justify-content:end}
+.bqDecide{width:var(--boq-actions);justify-content:end}
 .bqGroup h3{flex-wrap:wrap}
 .bqGroup h3 small{white-space:nowrap}
 @media(max-width:1100px){
-.bqDecide{width:auto}
 #projectView .bqDecide button{padding-inline:8px}
 }
 @media(max-width:620px){
@@ -184,4 +183,35 @@
 .bqDecide{flex-wrap:wrap}
 #projectView .bqDecide button{font-size:13px;min-height:40px}
 .bqGroup h3 small{margin:0}
+}
+
+.bqList{--boq-columns:42px minmax(0,1fr) 142px 116px 118px 16px;--boq-actions:294px}
+.bqColumns{display:grid;grid-template-columns:var(--boq-columns) calc(var(--boq-actions) + 10px);align-items:center;gap:10px;padding:8px 0 8px 12px;color:var(--mut);font-size:13px;background:var(--bg);border-bottom:1px solid var(--line)}
+.bqColumns span:nth-child(4),.bqColumns span:nth-child(5){text-align:right}
+.bqColumns span:last-child{text-align:right;padding-right:12px}
+.bqOrigin{display:inline-flex;align-items:center;justify-self:start;gap:6px;border-radius:4px;padding:4px 9px;font-size:13px;line-height:1.45;font-weight:550;white-space:nowrap;color:light-dark(#5d497c,#d1b7ff);background:light-dark(#ede8fa,#352944)}
+.bqOrigin[data-origin-kind=model]{color:light-dark(#154f84,#91cbff);background:light-dark(#deedff,#1b3650)}
+.bqOrigin[data-origin-kind=template]{background:color-mix(in srgb,var(--mut) 10%,var(--sheet));color:var(--mut)}
+.bqOrigin[data-origin-kind=imported]{background:light-dark(#d4f0f1,#133a3e);color:light-dark(#005a63,#83dfe4)}
+.bqOrigin[data-origin-kind=mixed]{background:light-dark(#faeadb,#443326);color:light-dark(#794014,#ffd19d)}
+.bqTrace{display:flex;gap:6px 20px;flex-wrap:wrap;align-items:center;margin:0 0 12px;padding:10px 14px;background:var(--sheet);font-size:14px}
+.bqTrace>span:last-child{margin-left:auto;color:var(--mut)}
+.bqSrc .bqOrigin{margin-right:6px}
+@media(max-width:1160px){
+.bqList{--boq-columns:36px minmax(0,1fr) 122px 100px 105px 12px;--boq-actions:270px}
+#projectView .bqDecide button{padding-inline:7px;font-size:13px}
+.bqColumns{font-size:12px}
+}
+@media(max-width:960px){
+.bqColumns{display:none}
+.bqDecide{width:auto}
+.bqDecide button{flex:1}
+}
+@media(max-width:850px){
+#projectView .bqLine>button{grid-template-columns:35px minmax(0,1fr) auto;gap:6px 8px}
+.bqLine>button>span:nth-child(2){grid-column:2/-1}
+#projectView .bqLine>button>.bqOrigin{grid-column:1/3;grid-row:2}
+.bqLine .bqAmount{grid-column:1/3;grid-row:3}
+.bqLine .bqQty{grid-row:3}
+.bqTrace>span:last-child{margin-left:0}
 }
