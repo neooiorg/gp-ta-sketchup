@@ -1,0 +1,92 @@
+name: Deploy BKL via Dokploy
+on:
+  workflow_dispatch:
+
+permissions: {}
+concurrency: bkl-production
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.repository == 'neooiorg/gp-ta-sketchup'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify domain, Git source and branch before deploying
+        env:
+          BKL_URL: ${{ secrets.BKL_DOKPLOY_URL }}
+          BKL_KEY: ${{ secrets.BKL_DOKPLOY_API_KEY }}
+          SHARED_URL: ${{ secrets.DOKPLOY_URL }}
+          SHARED_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+        shell: python
+        run: |
+          import json, os, sys, urllib.parse as url, urllib.request as http
+          from urllib.error import HTTPError
+
+          class Direct(http.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+
+          client = http.build_opener(Direct())
+          prefix = "BKL" if os.environ["BKL_URL"] or os.environ["BKL_KEY"] else "SHARED"
+          base = os.environ[prefix+"_URL"].rstrip("/").removesuffix("/api")
+          key = os.environ[prefix+"_KEY"]
+          if not key or not base.startswith("https://"):
+              sys.exit("Configure BKL_DOKPLOY_URL (HTTPS) and BKL_DOKPLOY_API_KEY together.")
+
+          def api(method, params=None, body=None):
+              path = base+"/api/"+method
+              if params:
+                  path += "?"+url.urlencode(params)
+              data = json.dumps(body).encode() if body else None
+              try:
+                  request = http.Request(path, data, {"x-api-key": key, "Content-Type": "application/json"})
+                  with client.open(request, timeout=30) as response:
+                      return json.load(response) if body is None else None
+              except HTTPError as err:
+                  sys.exit(f"Dokploy {method} failed with HTTP {err.code}.")
+              except Exception:
+                  sys.exit(f"Cannot reach Dokploy or read response from {method}.")
+
+          domain = "bkl.giaphucorp.vn"
+          matches = []
+          for project in api("project.all"):
+              for env in project.get("environments") or [project]:
+                  for compose in env.get("compose", []):
+                      ref = {"composeId": compose["composeId"]}
+                      routes = api("domain.byComposeId", ref)
+                      if any(r.get("host")==domain and r.get("serviceName")=="web" for r in routes):
+                          matches.append(ref)
+          if len(matches)!=1:
+              sys.exit("Expected one BKL web route on this Dokploy instance. No deployment requested.")
+          ref = matches[0]
+          config = api("compose.one", ref)
+          repo = os.environ["GITHUB_REPOSITORY"].lower()
+          github = (config.get("sourceType")=="github" and config.get("branch")=="main"
+                    and f"{config.get('owner')}/{config.get('repository')}".lower()==repo)
+          git = (config.get("sourceType")=="git" and config.get("customGitBranch")=="main"
+                 and (config.get("customGitUrl") or "").lower().removesuffix(".git")=="https://github.com/"+repo)
+          if not (github or git) or config.get("composeStatus")=="running":
+              sys.exit("Check the Compose Git source, main branch and deployment status.")
+          api("compose.deploy", body=ref)
+          print("Deployment requested for BKL web from main.")
+      - name: Verify live app assets and PostgreSQL
+        shell: python
+        run: |
+          import os, time, json, urllib.request as http
+          def read(url):
+              with http.urlopen(url, timeout=10) as response:
+                  return response.read().replace(b"\r\n", b"\n")
+          sha = os.environ["GITHUB_SHA"]
+          source = "https://raw.githubusercontent.com/"+os.environ["GITHUB_REPOSITORY"]+"/"+sha+"/"
+          prod = "https://bkl.giaphucorp.vn/"
+          for attempt in range(45):
+              try:
+                  if all(read(prod+f+"?v="+sha)==read(source+f) for f in ("boq-ui.js","projects.js","boq.css")):
+                      health = json.loads(read(prod+"api/health"))
+                      if health.get("ok") and health.get("database")=="postgresql":
+                          print("Verified BKL web and PostgreSQL.")
+                          break
+              except (OSError, ValueError):
+                  pass
+              time.sleep(8)
+          else:
+              raise SystemExit("BKL did not serve the requested assets or pass its health check.")
