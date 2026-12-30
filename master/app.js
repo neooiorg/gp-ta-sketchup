@@ -162,12 +162,29 @@ function ve(giu = true) {
   $('#gp-add').onclick=()=>{ if(current)window.themGP(current.c.id) };
   const goc = project?m:m.startsWith('ck-') ? 'cau-kien' : V[m] ? m : 'tong-quan'; for (const x of $$('nav a')) x.hash === '#' + goc ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current');
   document.title = project?(m==='mo-hinh'?'Mô hình 3D':m==='bao-gia'?'Báo giá':m==='soat-sot'?'Rà soát BoQ':'Bóc khối lượng')+' | GP–TA':(m.startsWith('ck-') && KQ.get(m.slice(3)) ? KQ.get(m.slice(3)).ten + ' ' + KQ.get(m.slice(3)).c.qc + ' | ' : '') + 'Thư viện cấu kiện và định mức';
-  if (giu) { scrollTo(0, y); const e = id && document.getElementById(id); if (e) { e.focus({ preventScroll: true }); if (sel) try { e.setSelectionRange(...sel); } catch {} } } else { scrollTo(0, 0); $('nav a[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  if (giu) { scrollTo(0, y); const e = id && document.getElementById(id); if (e) { e.focus({ preventScroll: true }); if (sel) try { e.setSelectionRange(...sel); } catch {} } } else { scrollTo(0, 0); ($('nav a[aria-current]')?.closest('details')?.querySelector('summary') || $('nav a[aria-current]'))?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   const d = m.startsWith('ck-') && K.ck[m.slice(3)]?.duyet; if (d && d.u && user) user.profiles([d.u]).then(p => { const e = $('#ai'); if (e && p[d.u]?.name) e.prepend(p[d.u].name + '. '); }).catch(() => {});
 }
 /* dữ liệu đổi: tính lại; nếu đang gõ dở thì chờ rời ô mới vẽ */
 let hen = 0; const doi = () => { clearTimeout(hen); hen = setTimeout(() => { dung(); const a = document.activeElement; if (a && a.matches('#xem input:not([type=checkbox]):not([type=file]),#xem textarea') && a.value !== a.defaultValue) { choVe = 1; return; } ve(); }, 0); };
 addEventListener('focusout', () => { if (choVe) { choVe = 0; setTimeout(ve, 0); } });
+const libraryNav = document.getElementById('libraryNav');
+if (libraryNav) {
+  const closeLibrary = () => { libraryNav.open = false; };
+  document.addEventListener('click', e => {
+    if (libraryNav.open && (!libraryNav.contains(e.target) || e.target.closest('a'))) closeLibrary();
+  });
+  document.addEventListener('focusin', e => {
+    if (libraryNav.open && !libraryNav.contains(e.target)) closeLibrary();
+  });
+  libraryNav.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && libraryNav.open) {
+      closeLibrary();
+      libraryNav.querySelector('summary').focus();
+    }
+  });
+  addEventListener('hashchange', closeLibrary);
+}
 addEventListener('hashchange', () => { st.n = 60; st.mo = {}; ve(false); });
 
 /* ---------- ghi kho: mỗi thứ sửa là một tài liệu ---------- */

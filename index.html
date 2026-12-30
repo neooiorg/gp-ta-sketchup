@@ -10,7 +10,11 @@
 <script type="module" src="skp.js"></script></head><body>
 <header id="top"><div class="w titlebar"><strong>GP–TA <span>· SketchUp</span></strong><select id="chon-ct" aria-label="Công trình đang mở"></select>
 <button id="newProject">Công trình mới</button><button id="projectInfo">Thông tin</button>
-<button id="gp-add" class="ch" hidden>Thêm vào công trình</button><button class="ch" data-a="xuat" id="nut-xuat">Xuất Excel</button><button id="billExport" class="ch" hidden>Xuất Excel</button></div><div class="w"><nav aria-label="Các phần"><a href="#mo-hinh">Mô hình 3D</a><a href="#boc-khoi-luong">Bóc khối lượng</a><a href="#soat-sot" id="boqTab">Rà soát BoQ</a><a href="#bao-gia">Báo giá</a><a href="#tong-quan">Tổng quan</a><a href="#cau-kien">Cấu kiện</a><a href="#dinh-muc">Định mức</a><a href="#nguon-luc">Giá nguồn lực</a><a href="#nhat-ky">Nhật ký và K</a><a href="#quy-tac">Quy tắc giá</a></nav></div></header>
+<button id="gp-add" class="ch" hidden>Thêm vào công trình</button><button class="ch" data-a="xuat" id="nut-xuat">Xuất Excel</button><button id="billExport" class="ch" hidden>Xuất Excel</button></div><div class="w"><nav class="mainNav" aria-label="Các phần">
+<div class="projectTabs"><a href="#mo-hinh">Mô hình 3D</a><a href="#boc-khoi-luong">Bóc khối lượng</a><a href="#soat-sot" id="boqTab">Rà soát BoQ</a><a href="#bao-gia">Báo giá</a></div>
+<details id="libraryNav"><summary>Thư viện</summary>
+<div class="libraryLinks"><a href="#tong-quan">Tổng quan</a><a href="#cau-kien">Cấu kiện</a><a href="#dinh-muc">Định mức</a><a href="#nguon-luc">Giá nguồn lực</a><a href="#nhat-ky">Nhật ký và K</a><a href="#quy-tac">Quy tắc giá</a></div>
+</details></nav></div></header>
 <section id="skp" hidden></section><div class="w" id="projectView" hidden></div>
 <dialog id="projectDialog"></dialog>
 <div id="bao" class="w"></div>

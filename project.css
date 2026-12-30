@@ -155,3 +155,20 @@ header#top{position:relative}
   #issuePanel .issueTabs button{padding:5px 7px;gap:5px}
   #issuePanel h2{font-size:18px}
 }
+
+/* Library disclosure stays reachable while the project tabs scroll on narrow screens. */
+.mainNav{overflow:visible;max-width:100%}
+.projectTabs{display:flex;overflow-x:auto;scrollbar-width:none}
+#libraryNav{position:relative;flex:none}
+#libraryNav summary{cursor:pointer;display:flex;align-items:center;gap:10px;padding:14px 12px 11px;min-height:48px;color:var(--mut);border-bottom:3px solid transparent;list-style:none}
+#libraryNav summary::before{content:none}
+#libraryNav summary::-webkit-details-marker{display:none}
+#libraryNav summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+#libraryNav[open] summary::after{transform:translateY(2px) rotate(225deg)}
+#libraryNav[open] summary,#libraryNav summary:hover,.projectTabs a:hover{color:var(--ink)}
+#libraryNav:has([aria-current]) summary,#libraryNav[open] summary{color:var(--ink);border-bottom-color:var(--acc)}
+.libraryLinks{position:absolute;right:0;top:calc(100% + 4px);width:min(224px,90vw);max-height:60dvh;overflow:auto;padding:6px;background:var(--sheet);border:1px solid var(--line);border-radius:7px;box-shadow:0 12px 32px #0003;z-index:10}
+#libraryNav .libraryLinks a{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;min-height:44px;border:0;border-radius:4px;color:var(--ink)}
+.libraryLinks a:is(:hover,:focus-visible,[aria-current]){background:var(--bg)}
+.libraryLinks a[aria-current]::after{content:"";height:7px;width:7px;background:var(--acc);border-radius:50%}
+@media(max-width:700px){#libraryNav{border-left:1px solid var(--line)}#libraryNav summary{padding-right:4px}.projectTabs a{padding-inline:9px}.projectTabs a:first-child{padding-left:0}}
