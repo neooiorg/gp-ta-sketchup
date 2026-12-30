@@ -148,6 +148,8 @@ window.Measure=(()=>{
       if(split.length>1&&Object.keys(source).some(k=>!same(source[k],old.d[k])))continue;
       split.forEach((r,i)=>{
         if(!i)r.id=old.id;
+        if(old.boqMap)r.boqMap={...old.boqMap};
+        if(old.boqReason)r.boqReason={...old.boqReason};
         r.sourceD={...r.d};
         if(split.length===1)r.d={...old.d};
         Object.assign(r,{edited:true,code:old.code,phase:old.phase,pending:old.pending,name:rowName(r)});
@@ -298,7 +300,7 @@ window.Measure=(()=>{
   }
   function price(row,{KQ,S,L}){
     const [qty,formula,ts]=calc(row),o=KQ.get(row.code);
-    if(row.issueKey&&row.direct){
+    if((row.issueKey||row.boqId)&&row.direct){
       const T=row.unitCost;
       if(!Number.isFinite(T)||T<=0)return {row,qty,formula,reason:'Thiếu đơn giá'};
       return {row,qty,formula,r:{T},ban:L.ban(T,S.pg),total:L.ban(T*qty,S.pg)};

@@ -150,10 +150,10 @@ V['quy-tac'] = () => {
 
 /* ---------- vẽ ---------- */
 const man = () => decodeURIComponent(location.hash.slice(1)) || 'tong-quan';
-if(['soat-sot','vat-tu','don-gia','thu-vien','khai-bao'].includes(man()))history.replaceState(null,'',location.search+'#tong-quan');
+if(['vat-tu','don-gia','thu-vien','khai-bao'].includes(man()))history.replaceState(null,'',location.search+'#tong-quan');
 function ve(giu = true) {
   if (!B) return; const m = man(), a = document.activeElement, id = giu && a && a.id, y = scrollY, sel = id && a.selectionStart != null && a.type !== 'date' ? [a.selectionStart, a.selectionEnd] : null;
-  const project=m==='mo-hinh'||m==='boc-khoi-luong'||m==='bao-gia';
+  const project=m==='mo-hinh'||m==='boc-khoi-luong'||m==='bao-gia'||m==='soat-sot';
   $('#xem').hidden=project;$('#nut-xuat').hidden=project;$('#billExport').hidden=m!=='boc-khoi-luong';
   Projects.render(m,{S,KQ,CK,L,esc,so,tien,nhac,st,thang,loadExcel:()=>taiThu(EXJS),task:d=>B.CV[d.w]?.ten||d.w,unit:dvDong});
   $('#xem').innerHTML = project?'':m.startsWith('ck-') ? trangCK(m.slice(3)) : (V[m] || V['tong-quan'])();
@@ -161,7 +161,7 @@ function ve(giu = true) {
   $('#gp-add').hidden=!current||!window.themGP;
   $('#gp-add').onclick=()=>{ if(current)window.themGP(current.c.id) };
   const goc = project?m:m.startsWith('ck-') ? 'cau-kien' : V[m] ? m : 'tong-quan'; for (const x of $$('nav a')) x.hash === '#' + goc ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current');
-  document.title = project?(m==='mo-hinh'?'Mô hình 3D':m==='bao-gia'?'Báo giá':'Bóc khối lượng')+' | GP–TA':(m.startsWith('ck-') && KQ.get(m.slice(3)) ? KQ.get(m.slice(3)).ten + ' ' + KQ.get(m.slice(3)).c.qc + ' | ' : '') + 'Thư viện cấu kiện và định mức';
+  document.title = project?(m==='mo-hinh'?'Mô hình 3D':m==='bao-gia'?'Báo giá':m==='soat-sot'?'Rà soát BoQ':'Bóc khối lượng')+' | GP–TA':(m.startsWith('ck-') && KQ.get(m.slice(3)) ? KQ.get(m.slice(3)).ten + ' ' + KQ.get(m.slice(3)).c.qc + ' | ' : '') + 'Thư viện cấu kiện và định mức';
   if (giu) { scrollTo(0, y); const e = id && document.getElementById(id); if (e) { e.focus({ preventScroll: true }); if (sel) try { e.setSelectionRange(...sel); } catch {} } } else { scrollTo(0, 0); $('nav a[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   const d = m.startsWith('ck-') && K.ck[m.slice(3)]?.duyet; if (d && d.u && user) user.profiles([d.u]).then(p => { const e = $('#ai'); if (e && p[d.u]?.name) e.prepend(p[d.u].name + '. '); }).catch(() => {});
 }

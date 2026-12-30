@@ -111,7 +111,7 @@ window.Quote=(()=>{
       <tr class="qSub"><td colspan="2">Tổng giá trị (Chưa bao gồm VAT)</td><td class="qr">${money(b.net)}</td><td></td></tr>
       <tr class="qSub"><td colspan="2">Thuế giá trị gia tăng (VAT ${b.vat}%)</td><td class="qr">${c.vat?money(b.tax):'Chưa bao gồm'}</td><td></td></tr>
       <tr class="qSub"><td colspan="2">Giá trị làm tròn</td><td class="qr">${money(b.total)}</td><td></td></tr>
-      <tr class="qFinal"><td colspan="2" class="qc">${pending.length?'Tổng giá trị tạm tính':'Tổng giá trị hợp đồng'}</td><td class="qr">${money(b.total)}</td><td>Đồng</td></tr>
+      <tr class="qFinal"><td colspan="2" class="qc">${pending.length||b.draft?'Tổng giá trị tạm tính':'Tổng giá trị hợp đồng'}</td><td class="qr">${money(b.total)}</td><td>Đồng</td></tr>
       <tr class="qWords"><td colspan="4"><b>Bằng chữ:</b> ${words(b.total)}</td></tr></tbody></table>
       <div class="qNotes">
       ${pending.length?`<p><b>Tạm tính.</b> Chưa bao gồm ${esc(pending.join(' và '))}.</p>`:''}
@@ -213,7 +213,7 @@ window.Quote=(()=>{
   function close(){
     unmount?.();unmount=null;
   }
-  function open(view,id,p,g,phase,unlinked,save){
+  function open(view,id,p,g,phase,unlinked,save,audit){
     const $=s=>view.querySelector(s);
     const saved=drafts.get(id)||p.quote||{},c=defaults(p);
     for(const k of Object.keys(c)){
@@ -233,6 +233,7 @@ window.Quote=(()=>{
       <div class="hang"><span class="mut sm" role="status" id="qStatus">${drafts.has(id)?'Chưa lưu':p.quote?'Đã lưu':'Bản nháp'}</span>
       <button id="qSave">Lưu báo giá</button><button class="ch" id="qPrint">In / Lưu PDF</button></div></div>
       <div class="qLayout"><aside class="qEditor"><div class="qAmounts"></div>
+        ${audit?`<a class="bqNotice" href="#soat-sot">Rà soát BoQ · ${audit.count} mục cần xử lý toàn công trình · ${audit.waiting} đầu việc theo định mức →</a>`:''}
       <details open><summary>Thông tin báo giá</summary><div>
         <div class="qPair">${field('ref','Số báo giá',30)}${field('date','Ngày báo giá',10,'date')}</div>
         ${field('name','Dự án',150)}${field('owner','Chủ đầu tư')}${field('address','Địa chỉ',175)}${field('scale','Quy mô',170)}
@@ -250,6 +251,7 @@ window.Quote=(()=>{
       <div class="qViewer"><div class="qControls">
         <select id="qSection" aria-label="Phần báo giá"></select>
         <div><button id="qPrev" aria-label="Trang trước">‹</button><span id="qIndex"></span><button id="qNext" aria-label="Trang sau">›</button></div></div>
+        ${audit?.conflicts.length?'<p class="warn bqConflict">Phạm vi BoQ mâu thuẫn với bảng bóc. Tổng vẫn bao gồm các mã '+esc(audit.conflicts.join(', '))+'. Kiểm tra trước khi gửi.</p>':''}
         <div id="qAlert" role="alert" hidden></div><div class="qDesk"><div class="qFrame"><div class="qStack"></div></div></div>
       </div></div>`;
     const editor=$('.qEditor'),box=$('.qStack'),frame=$('.qFrame'),desk=$('.qDesk'),section=$('#qSection');
@@ -281,6 +283,7 @@ window.Quote=(()=>{
       clearTimeout(timer);
       if(disposed)return;
       const b=summarize(p,g,phase,c,unlinked);
+      b.draft=!!audit?.count;
       $('.qAmounts').innerHTML=`<div class="dau"><span>Trước VAT</span><b>${money(b.net)} đ</b></div>
         <div class="dau"><span>Tổng báo giá</span><strong>${money(b.total)} đ</strong></div>
         <a href="#boc-khoi-luong">${b.used}/${b.count} dòng đã tính · ${b.n} công việc</a>

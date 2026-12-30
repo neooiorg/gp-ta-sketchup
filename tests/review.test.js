@@ -1,5 +1,6 @@
 // Optional UI test: start the local server, install Playwright + Chromium and run
 // $env:GPTA_UI_TEST="1"; node --test tests/review.test.js. The project store and the reader are mocked.
+const base=process.env.GPTA_TEST_URL||'http://127.0.0.1:8768';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 let chromium;
 try{({chromium}=require('playwright'))}catch{}
@@ -26,7 +27,7 @@ test('review a grouped SketchUp row, cancel, restore and approve it',{skip:!chro
       return route.fulfill({json:docs});
     });
     await page.route('**/api/skp',route=>route.fulfill({body:packet()}));
-    await page.goto('http://127.0.0.1:8768/?project=test#mo-hinh');
+    await page.goto(base+'/?project=test#mo-hinh');
     await page.locator('#fileSKP').setInputFiles({name:'test.skp',mimeType:'application/octet-stream',buffer:Buffer.from('test')});
     const btn=page.locator('.locateRow'),pins=page.locator('.rvPin');
     await btn.click();
@@ -44,6 +45,12 @@ test('review a grouped SketchUp row, cancel, restore and approve it',{skip:!chro
     await page.locator('#projectDialog').waitFor({state:'hidden'});
     assert.equal(docs['projects/test'].rows[0].pending,false);
     assert.deepEqual(docs['projects/test'].rows[0].ids,['11','22']);
+    await page.locator('.bqStrip').click();
+    await page.locator('[data-bq="toggle"][data-v="E07"]').click();
+    await page.locator('.bqMore [data-bq="source"]').first().click();
+    await pins.first().waitFor();
+    assert.deepEqual(await pins.allTextContents(),['B11','B22']);
+    assert.equal(docs['projects/test'].rows.length,1);
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 });
@@ -76,7 +83,7 @@ test('web saves a scene and a fresh browser opens it for 3D and review without t
       reads++;
       return route.fulfill({body:packet()});
     });
-    await page.goto('http://127.0.0.1:8768/?project=test#mo-hinh');
+    await page.goto(base+'/?project=test#mo-hinh');
     return page;
   }
   try{
@@ -143,7 +150,7 @@ test('unmeasured objects can be linked, reviewed and repriced without duplicate 
     });
     await page.route('**/api/project-preview',route=>route.fulfill({status:404,body:''}));
     await page.route('**/api/skp',route=>route.fulfill({body:data}));
-    await page.goto('http://127.0.0.1:8768/?project=test#boc-khoi-luong');
+    await page.goto(base+'/?project=test#boc-khoi-luong');
     const click=sel=>page.locator(sel).first().click();
     const [chooser]=await Promise.all([page.waitForEvent('filechooser'),click('[data-action=linkScene]')]);
     await chooser.setFiles({name:'test.skp',mimeType:'application/octet-stream',buffer:Buffer.from('test')});
@@ -183,7 +190,7 @@ test('project name alone creates a project, levels come from the model and survi
       return route.fulfill({json:docs});
     });
     await page.route('**/api/skp',route=>route.fulfill({body:packet()}));
-    await page.goto('http://127.0.0.1:8768/#boc-khoi-luong');
+    await page.goto(base+'/#boc-khoi-luong');
     const saveName=async(name)=>{
       const dialog=page.locator('#projectDialog');
       await dialog.locator('[name=ten]').fill(name);

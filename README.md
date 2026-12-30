@@ -2,6 +2,16 @@
 
 Ứng dụng chạy cục bộ trên Windows để xem mô hình SketchUp, đo bóc cấu kiện AISu, tính theo thư viện GP–TA và xuất Excel. Bạn cũng có thể chọn mẫu trong thư viện và nhập khối lượng thủ công.
 
+## Rà soát BoQ trong khi bóc
+
+Ngay khi nhập mô hình, thêm dòng hoặc sửa số đo, **Bóc khối lượng** hiển thị mã BoQ ứng với từng nguồn. Mở một dòng để xem các đầu việc liên quan. Trong **Rà soát BoQ**, chọn một mã để xem các nguồn, vị trí 3D khi có cảnh, đơn vị và chi phí trực tiếp. Các số liệu BoQ luôn tính cho toàn công trình, kể cả khi bảng bóc đang lọc tầng.
+
+Mẫu Gia Phú ngày 30/12/2026 trong `boq-source.js` giữ 265 mã, 20 nhóm, 35 câu hỏi, 6 số liệu, 17 hồ sơ và 31 tỷ lệ của bộ BoQ gốc. `boq.js` ghép nguồn GP–TA theo họ cấu kiện, mã công tác, quy cách và tầng. Kiểm tra **Chưa ghép** trước khi bổ sung thủ công. Ghép mã chỉ phân loại. **Bổ sung khối lượng** tạo một dòng mới trong bảng bóc và sẽ tăng giá khi có đơn giá. Nhập số thập phân bằng dấu phẩy.
+
+Chọn **Phạm vi** để xác định những mục không có, **Soát chéo** để đối chiếu tỷ lệ và hiệu chỉnh số liệu đầu vào. Diện tích sàn gợi ý chỉ cộng các dòng sàn mô hình có số đo, trừ mái. Cảnh báo và xác nhận tạm tính được tính lại khi nguồn thay đổi. Tổng BoQ dùng chi phí trực tiếp đã ghép đủ giá. Bảng bóc và báo giá vẫn giữ các dòng đủ giá, kể cả khi đang chờ ghép hoặc mâu thuẫn phạm vi.
+
+**Nhập JSON BoQ** đọc `du-lieu-cong-trinh.json` trong ZIP. Chọn công trình cần tạo bản sao mới, không ghi đè dự án đang mở. Bản sao không có cảnh 3D. Khi dùng trên web, dự án nhập sẽ được lưu chung. **Xuất Excel BoQ** tạo bảng rà soát kèm các nguồn và số liệu đối chiếu.
+
 ## Báo giá Gia Phú
 
 Chọn công trình rồi mở **Báo giá** cạnh **Bóc khối lượng**. Nhập số báo giá, thông tin khách hàng, phạm vi công việc và các khoản phát sinh nếu có. Mặc định giá chưa bao gồm VAT và tổng tiền được làm tròn đến nghìn đồng. Khi bật VAT, ứng dụng dùng tỷ lệ trong **Quy tắc giá**.

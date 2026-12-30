@@ -110,7 +110,41 @@ window.Projects=(()=>{
     formEl.oninput=preview;show();
   }
   const canReview=(p,row)=>row.ids?.length&&/\.skp$/i.test(p.file);
+  function boqManual(id,old){
+    const p=current(),owner=pid,d=Boq.byId.get(id);
+    const qty=String(old?.d.q??'').replace('.',','),rate=String(old?.unitCost??'').replace('.',',');
+    form(id+' · '+d.ten,`<p>${esc(d.cach)}. Dòng này được tính trực tiếp vào bảng bóc và báo giá khi có giá. Chỉ nhập phần chưa bóc.</p>
+      <label>Khu vực<select name="zone">${zones(p,old?.zone)}</select></label>
+      <label>Khối lượng (${esc(d.dvt)})<input name="q" required placeholder="Ví dụ 3,5 × 4" value="${esc(qty)}"></label>
+      <label>Đơn giá trực tiếp (đ/${esc(d.dvt)})<input name="rate" value="${esc(rate)}" placeholder="Để trống nếu chưa có giá"></label>
+      <label>Diễn giải<input name="note" value="${esc(old?.note)}"></label>`,old?'Lưu thay đổi':'Thêm vào bảng bóc',async fd=>{
+      const q=BoqSource.docSo(fd.get('q')).v,price=fd.get('rate').trim(),rate=price?BoqSource.docSo(price).v:null;
+      if(price&&!rate)throw Error('Kiểm tra đơn giá trực tiếp.');
+      const row=Boq.manual(id,q,rate,fd.get('zone'),fd.get('note'));
+      if(p!==current())throw Error('Công trình đã thay đổi. Mở lại đầu việc.');
+      const rows=old?p.rows.map(r=>r===old?{...row,id:r.id}:r):[...p.rows,row];
+      await save({...p,rows},owner);
+    });
+  }
+  function importBoq(){
+    const input=document.createElement('input');input.type='file';input.accept='.json';
+    input.onchange=async()=>{
+      try{
+        const file=input.files[0];if(!file)return;
+        if(file.size>5000000)throw Error('Tệp BoQ quá lớn.');
+        const data=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
+        if(!Array.isArray(data.congtrinh)||!data.congtrinh.length||data.webapp!=='BoQ mẫu rà soát')throw Error('Chọn du-lieu-cong-trinh.json trong gói BoQ.');
+        form('Nhập bản sao BoQ',`<label>Công trình<select name="pick">${data.congtrinh.map((x,i)=>opt(i,x.thongtin.ten+' · '+Object.keys(x.dong).length+' dòng')).join('')}</select></label>
+        <p>Chỉ nhập dữ liệu rà soát và các dòng khối lượng vào một công trình mới. Không thay thế dự án đang mở.${db.local?'':' Công trình mới sẽ được chia sẻ với người dùng website.'}</p>`,'Tạo bản sao',async fd=>{
+          const p=Boq.restore(data.congtrinh[Number(fd.get('pick'))]),id=uid();
+          await save(p,id);choose(id);draw();
+        });
+      }catch(err){notify(err.message)}
+    };
+    input.click();
+  }
   function editRow(row){
+    if(row.boqId)return boqManual(row.boqId,row);
     const p=current(),id=pid;
     if(row.issueKey){
       const record=issueList(issueSource(p)).find(x=>x.row?.id===row.id);
@@ -188,7 +222,7 @@ window.Projects=(()=>{
   }
   function details(x){
     const {row,r,o,ban,qty,formula,reason}=x;
-    if(row.direct&&row.issueKey)return `<div class="breakdown"><div class="dau"><h3>Đơn giá riêng của công trình</h3>
+    if(row.direct&&(row.issueKey||row.boqId))return `<div class="breakdown"><div class="dau"><h3>Đơn giá riêng của công trình</h3>
       <div class="hang">${action('edit',ban?'Xem lại và sửa':'Nhập giá',row.id,'ch')}${action('remove','Xóa dòng',row.id,'warn')}</div></div>
       <p>${esc(formula)} ${esc(row.dv)}${ban?' × '+cash(r.T)+' = '+cash(r.T*qty)+' trực tiếp · '+cash(x.total.truoc)+' trước VAT':' · Chưa có đơn giá, chưa cộng vào tổng.'}</p>
       <p class="mut sm">Giá riêng không có phân tích hao phí theo định mức GP–TA.</p></div>`;
@@ -358,14 +392,14 @@ window.Projects=(()=>{
     }
     unit.onchange=()=>list(true);code.onchange=preview;f.oninput=preview;list(false);
   }
-  function renderBill(p){
+  function renderBill(p,audit){
     const {all,list,sum,missing}=bill(p);
     const subtotal=rows=>rows.some(x=>x.total)?cash(rows.reduce((s,x)=>s+(x.total?.truoc||0),0)):'—';
     const item=x=>{
       const {row,qty,ban,total,o,reason}=x,show=row.id===expanded;
       const review=row.pending&&canReview(p,row);
-      const line=`<button type="button" class="billLine" id="r${esc(row.id)}" data-action="expand" data-row="${esc(row.id)}" aria-expanded="${show}"><span><strong>${esc(row.name||o&&title(o)||row.code)}</strong><small>${esc(row.code)} · ${row.ids?row.ids.length+' đối tượng':'Thủ công'}${row.edited?' · Đã sửa':''}${row.note?.includes('Ước tính tầng')?' · Tầng theo cao độ':row.note?.includes('Thiếu nhãn tầng')?' · Tầng dự phòng':''}</small></span><span>${M.fmt(qty)} ${esc(row.dv)}</span><span>${ban?cash(ban.truoc):'<small class="warn">'+esc(reason)+'</small>'}</span><b>${review?'':total?cash(total.truoc):'—'}</b><span>${show?'−':'+'}</span></button>`;
-      return (review?`<div class="pendingEntry">${line}${action('edit','Xem vị trí',row.id,'locateRow')}</div>`:line)+(show?details(x):'');
+      const line=`<button type="button" class="billLine" id="r${esc(row.id)}" data-action="expand" data-row="${esc(row.id)}" aria-expanded="${show}"><span><strong>${esc(row.name||o&&title(o)||row.code)}</strong><small>${esc(row.code)} · ${row.ids?row.ids.length+' đối tượng':'Thủ công'}${row.edited?' · Đã sửa':''}${audit?' · BoQ '+([...(audit.mapped.get(row.id)||[])].join(', ')||(audit.outside.some(s=>s.row===row)?'ngoài mẫu':'chưa ghép')):''}${row.note?.includes('Ước tính tầng')?' · Tầng theo cao độ':row.note?.includes('Thiếu nhãn tầng')?' · Tầng dự phòng':''}</small></span><span>${M.fmt(qty)} ${esc(row.dv)}</span><span>${ban?cash(ban.truoc):'<small class="warn">'+esc(reason)+'</small>'}</span><b>${review?'':total?cash(total.truoc):'—'}</b><span>${show?'−':'+'}</span></button>`;
+      return (review?`<div class="pendingEntry">${line}${action('edit','Xem vị trí',row.id,'locateRow')}</div>`:line)+(show?(audit?BoqUI.inline(audit,row):'')+details(x):'');
     };
     const has=list.some(x=>x.total);
     view.innerHTML=`<div class="dau"><div><h1>Bóc khối lượng</h1><p class="mut">${esc(p.ten)}${p.file?' · '+esc(p.file):''} · ${list.length} dòng</p></div><div class="hang"><a class="nut" href="#mo-hinh">Nhập mô hình</a><a class="nut" href="#cau-kien">Thêm từ Cấu kiện</a><a class="nut primary" href="#tong-quan">Xem cách ra giá</a></div></div>
@@ -374,6 +408,7 @@ window.Projects=(()=>{
       <div class="summary">${[['Trực tiếp',sum.T],['Giá vốn',sum.von],['Trước VAT',sum.truoc],['Sau VAT '+g.S.pg.vat+'%',sum.sau]].map(([t,x])=>`<div><span>${esc(t)}</span><strong>${has?cash(x):'—'}</strong></div>`).join('')}</div>
       <div><p class="${missing?'warn':'mut'}">${missing?`Tạm tính ${list.length-missing}/${list.length} dòng. Còn ${missing} dòng thiếu giá hoặc chờ kiểm tra. `:''}</p>
       ${has?`<p>Lợi nhuận ${cash(sum.ln)} · Biên lợi nhuận ${g.so(sum.ln/sum.truoc*100)}%</p>`:''}<p class="mut sm">Đơn giá bán trước VAT theo GP–TA, có thể gồm giá tham khảo. Bấm vào dòng để xem công thức, thay mẫu hoặc bổ sung giá.</p></div>
+      ${audit?BoqUI.banner(audit):''}
       ${issuePanel(p)}
       ${p.kv.map(k=>{
         const rows=list.filter(x=>x.row.zone===k.id);if(!rows.length)return '';
@@ -399,8 +434,25 @@ window.Projects=(()=>{
     $('#billExport').disabled=!p?.rows.length;
     window.doiDuAnSKP?.(pid);
     const show=mode==='mo-hinh'&&!!p;
-    $('#skp').hidden=!show;view.hidden=mode!=='bao-gia'&&mode!=='boc-khoi-luong'&&(mode!=='mo-hinh'||show);
+    $('#skp').hidden=!show;view.hidden=mode!=='soat-sot'&&mode!=='bao-gia'&&mode!=='boc-khoi-luong'&&(mode!=='mo-hinh'||show);
     window.Quote?.close();
+    const audit=p&&window.Boq&&window.BoqSource&&window.BoqUI?Boq.analyze(p,g):null;
+    const nav=$('#boqTab');
+    if(nav)nav.textContent='Rà soát BoQ'+(audit&&p.rows.length?' ('+audit.count+')':'');
+    if(mode==='soat-sot'){
+      if(!p){
+        view.innerHTML='<h1>Rà soát BoQ</h1><p>Tạo công trình hoặc chọn bản sao lưu BoQ.</p>'+action('new','Tạo công trình','','ch')+' <button id="restoreBoq">Nhập JSON BoQ</button>';
+        $('#restoreBoq').onclick=importBoq;
+      }else if(!audit)view.innerHTML='<p>Chưa tải được mẫu BoQ. Khởi động lại máy chủ cục bộ và tải lại trang.</p>';
+      else{
+        const owner=pid;
+        BoqUI.open(view,audit,{id:owner,g,form,unlinked:issueList(p).filter(x=>!x.row).length,edit:editRow,manual:boqManual,importBackup:importBoq,save:async next=>{
+          if(owner!==pid||current()!==p)throw Error('Công trình đã thay đổi. Mở lại rà soát.');
+          await save(next,owner);
+        }});
+      }
+      return;
+    }
     if(mode==='bao-gia'){
       if(!window.Quote){view.innerHTML='<h1>Báo giá</h1><p>Chưa tải được mẫu báo giá. Hãy tải lại trang hoặc khởi động lại ứng dụng cục bộ.</p>';return}
       if(!p)view.innerHTML=`<h1>Báo giá</h1><p>Tạo công trình và nhập khối lượng để lập báo giá.</p><div>${action('new','Tạo công trình','','ch')}</div>`;
@@ -409,14 +461,14 @@ window.Projects=(()=>{
         Quote.open(view,owner,p,g,group,issueList(p).filter(x=>!x.row).length,async quote=>{
           if(pid!==owner||current()!==p)throw Error('Công trình đã thay đổi. Mở lại báo giá.');
           await save({...p,quote},owner);
-        });
+        },audit);
       }
       return;
     }
     if(show)model(p);
     if(view.hidden)return;
     if(!p)view.innerHTML=`<h1>${mode==='mo-hinh'?'Mô hình 3D':'Bóc khối lượng'}</h1><p>Tạo công trình để nhập mô hình SketchUp hoặc thêm cấu kiện từ GP–TA.</p><div>${action('new','Tạo công trình','','ch')}</div>`;
-    else renderBill(p);
+    else renderBill(p,audit);
   }
   function render(m,data){g=data;mode=m;draw()}
   window.themGP=add;
@@ -426,6 +478,7 @@ window.Projects=(()=>{
   document.addEventListener('click',e=>{
     const el=e.target.closest('[data-action]');if(!el)return;
     const {action:a,row:id}=el.dataset,p=current(),row=p?.rows.find(r=>r.id===id),owner=pid;
+    if(a==='boq')BoqUI.jump(id,pid);
     if(a==='add')add(id);
     if(a==='new')projectForm();
     if(a==='cancel')dialog.close();
