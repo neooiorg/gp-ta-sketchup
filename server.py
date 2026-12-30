@@ -50,6 +50,17 @@ def documents(changes):
             db.execute('INSERT OR REPLACE INTO docs VALUES (?,?)',(path,json.dumps(result[path],ensure_ascii=False,allow_nan=False)))
         return result
 
+def local_asset(key):
+    # Existing local sessions can serve newly deployed scripts without a restart.
+    if key in STATIC:
+        return STATIC[key]
+    if re.fullmatch(r'(?:master/)?[A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]+)*[.](?:js|css)',key):
+        path=ROOT/key
+        if path.is_file() and path.resolve()==path:
+            return path
+    return None
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
     def reply(self,status,body,kind='text/plain; charset=utf-8'):
@@ -72,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
         key=unquote(urlsplit(self.path).path)[1:] or 'index.html'
         if key=='master/index.html': key='index.html'
         if key=='api/health': return self.reply(200,'bkl-skp-local')
-        p=STATIC.get(key)
+        p=local_asset(key)
         if not p or not p.is_file(): return self.reply(404,'Không tìm thấy')
         mime='text/javascript' if p.suffix=='.js' else mimetypes.guess_type(p.name)[0]
         self.reply(200,p,mime or 'application/octet-stream')
@@ -175,11 +186,28 @@ if __name__=='__main__' and '--reader' in sys.argv:
     print('GP-TA | Doc SKP cho',ORIGIN,'| Giu cua so nay mo.')
     ThreadingHTTPServer((HOST,PORT),Reader).serve_forever()
 elif __name__=='__main__':
-    url=ORIGIN+'/#boc-khoi-luong'
-    try: server=ThreadingHTTPServer((HOST,PORT),Handler)
-    except OSError:
-        if urlopen(ORIGIN+'/api/health',timeout=2).read()!=b'bkl-skp-local': raise
-        webbrowser.open(url)
-    else:
+    # A pre-BoQ server may already own 8768 and only know its startup assets.
+    # Keep it running and open the updated app against the same SQLite database.
+    class LocalHTTPServer(ThreadingHTTPServer):
+        # On Windows SO_REUSEADDR can bind to another live listener.
+        allow_reuse_address=False
+
+    for port in (8768,8771):
+        PORT=port
+        ORIGIN=f'http://{HOST}:{PORT}'
+        url=ORIGIN+'/#boc-khoi-luong'
+        try:
+            server=LocalHTTPServer((HOST,PORT),Handler)
+        except OSError:
+            if urlopen(ORIGIN+'/api/health',timeout=2).read()!=b'bkl-skp-local': raise
+            try:
+                with urlopen(ORIGIN+'/klct.js',timeout=2) as response:
+                    if not response.read(100): raise OSError('Empty KLCT')
+            except OSError:
+                if port==8768: continue
+                raise
+            if '--quiet' not in sys.argv: webbrowser.open(url)
+            break
         if '--quiet' not in sys.argv: webbrowser.open(url)
         server.serve_forever()
+        break

@@ -441,7 +441,11 @@ window.Projects=(()=>{
     if(audit&&window.KLCT)audit.flow=KLCT.build(audit,g);
     if(nav)nav.textContent='BoQ mẫu'+(audit?.flow?' ('+audit.flow.pending+')':'');
     if(p&&['soat-sot','klct','bao-gia'].includes(mode)&&!audit?.flow){
-      view.innerHTML='<p>Chưa tải được dữ liệu BoQ. Tải lại trang hoặc khởi động lại ứng dụng cục bộ.</p>';return;
+      const fallback=location.origin==='http://127.0.0.1:8768';
+      view.innerHTML='<p>Chưa tải được dữ liệu BoQ.</p>'+(fallback?
+        '<p>Mở start.cmd để chạy phiên bản mới, sau đó chọn liên kết bên dưới.</p><a class="nut" id="boqLocal">Mở BoQ và KLCT trên máy này</a>':'<p>Hãy tải lại trang.</p>');
+      if(fallback)$('#boqLocal').href='http://127.0.0.1:8771/?project='+encodeURIComponent(pid)+'#'+mode;
+      return;
     }
     if(mode==='soat-sot'||mode==='klct'){
       if(!p){
