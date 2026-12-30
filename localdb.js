@@ -2,12 +2,6 @@
 async function openLocalStore(seed) {
   const shared=!!document.querySelector('meta[name="gp-store"]');
   const versions={};
-  if(shared){
-    const info=document.createElement('div');
-    info.className='w mut sm';
-    info.textContent='Kho chung PostgreSQL · Ai có đường dẫn cũng xem và sửa được. Không nhập dữ liệu mật.';
-    document.querySelector('#top').after(info);
-  }
   async function request(changes) {
     const body=JSON.stringify(shared?{changes,versions:Object.fromEntries(changes.map(([path])=>[path,versions[path]||0]))}:changes);
     const response=await fetch('/api/gpta-projects', {
