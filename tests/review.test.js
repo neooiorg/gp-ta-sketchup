@@ -172,3 +172,31 @@ test('unmeasured objects can be linked, reviewed and repriced without duplicate 
     assert.equal(await page.locator('#issuePanel .issueBadge.done').count(),1);
   }finally{await browser.close()}
 });
+
+test('project name alone creates a project, levels come from the model and survive renaming',{skip:!chromium||!process.env.GPTA_UI_TEST},async()=>{
+  const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+  try{
+    const page=await browser.newPage(),docs={};
+    page.setDefaultTimeout(6000);
+    await page.route('**/api/gpta-projects',route=>{
+      for(const [k,v] of route.request().postDataJSON())docs[k]=v;
+      return route.fulfill({json:docs});
+    });
+    await page.route('**/api/skp',route=>route.fulfill({body:packet()}));
+    await page.goto('http://127.0.0.1:8768/#boc-khoi-luong');
+    const saveName=async(name)=>{
+      const dialog=page.locator('#projectDialog');
+      await dialog.locator('[name=ten]').fill(name);
+      assert.equal(await dialog.locator('textarea').count(),0);
+      await dialog.locator('[type=submit]').click();
+      await dialog.waitFor({state:'hidden'});
+    };
+    await page.locator('#newProject').click();await saveName('Demo');
+    await page.locator('#fileSKP').setInputFiles({name:'test.skp',mimeType:'application/octet-stream',buffer:Buffer.from('test')});
+    await page.locator('.locateRow').waitFor();
+    const before=Object.values(docs)[0];
+    assert.deepEqual(before.kv.map(k=>k.ten),['Trệt']);
+    await page.locator('#projectInfo').click();await saveName('Demo 2');
+    assert.deepEqual(Object.values(docs)[0],{...before,ten:'Demo 2'});
+  }finally{await browser.close()}
+});

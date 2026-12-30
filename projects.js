@@ -65,11 +65,10 @@ window.Projects=(()=>{
   }
   function projectForm(edit=false,after){
     const p=edit?current():null,id=edit?pid:uid();
-    form(edit?'Thông tin công trình':'Công trình mới',`<label>Tên công trình<input name="ten" required maxlength="150" value="${esc(p?.ten)}"></label><label>Tầng hoặc khu vực, mỗi dòng một tên<textarea name="zones" rows="4" required>${esc(p?p.kv.map(k=>k.ten).join('\n'):'Tầng trệt\nLầu 1')}</textarea></label>${edit?action('delete','Xóa công trình',id,'warn'):''}`,edit?'Lưu':'Tạo công trình',async fd=>{
-      const ten=fd.get('ten').trim(),list=fd.get('zones').split('\n').map(x=>x.trim()).filter(Boolean);
-      if(!ten||!list.length||new Set(list).size!==list.length)throw Error('Nhập tên công trình và các khu vực khác nhau.');
-      const kv=list.map((t,i)=>({ten:t,id:p?.kv.find(x=>x.ten===t)?.id||(p?.kv[i]&&!list.includes(p.kv[i].ten)?p.kv[i].id:uid())}));
-      if(p?.rows.some(r=>!kv.some(k=>k.id===r.zone)))throw Error('Hãy chuyển các dòng khối lượng sang khu vực khác trước khi bỏ tầng.');
+    form(edit?'Thông tin công trình':'Công trình mới',`<label>Tên công trình<input name="ten" required maxlength="150" value="${esc(p?.ten)}"></label>${edit?action('delete','Xóa công trình',id,'warn'):''}`,edit?'Lưu':'Tạo công trình',async fd=>{
+      const ten=fd.get('ten').trim();
+      if(!ten)throw Error('Nhập tên công trình.');
+      const kv=p?.kv||[{id:uid(),ten:'Chưa phân tầng',temporary:true}];
       await save({...p,ten,kv,rows:p?.rows||[]},id);choose(id);
       if(after)after();else if(!edit)location.hash='mo-hinh';
     });
@@ -138,6 +137,10 @@ window.Projects=(()=>{
       if(owner!==pid)throw Error('Công trình đã thay đổi.');
       floor=stage=expanded='';
       const next={...p,kv:kv||p.kv,rows:[...p.rows.filter(r=>!r.ids&&!r.issueKey),...rows],file,scene,skip,modelHash:null,previewId:null};
+      if(next.kv.length>1){
+        const used=new Set([...next.rows,...skip].map(item=>item.zone));
+        next.kv=next.kv.filter(k=>!k.temporary||used.has(k.id));
+      }
       const commit=await prepare?.(owner,next);
       if(next.modelHash&&next.modelHash===p.modelHash&&next.scene===p.scene){
         const keys=new Set(skip.map(issueKey));

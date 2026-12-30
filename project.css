@@ -31,7 +31,6 @@ html{scroll-padding-top:132px}
 .breakdown p{max-width:none}
 .work>div{display:grid;grid-template-columns:2.5fr 1fr 1fr;gap:8px;text-align:right;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
 .work>div>:first-child{text-align:left}
-#projectDialog textarea{resize:vertical}
 #projectDialog .warn:empty{display:none}
 @media(max-width:850px){
 header#top{position:relative}
