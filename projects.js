@@ -392,6 +392,14 @@ window.Projects=(()=>{
     }
     unit.onchange=()=>list(true);code.onchange=preview;f.oninput=preview;list(false);
   }
+  let returnRow='';
+  function backToModel(id){
+    const row=current()?.rows.find(r=>r.id===id);
+    if(!row)return;
+    if(!bill(current()).list.some(x=>x.row.id===id))floor=stage='';
+    returnRow=expanded=id;
+    location.hash='boc-khoi-luong';
+  }
   function renderBill(p,audit){
     const {all,list,sum,missing}=bill(p);
     const subtotal=rows=>rows.some(x=>x.total)?cash(rows.reduce((s,x)=>s+(x.total?.truoc||0),0)):'—';
@@ -402,19 +410,27 @@ window.Projects=(()=>{
       return (review?`<div class="pendingEntry">${line}${action('edit','Xem vị trí',row.id,'locateRow')}</div>`:line)+(show?(audit?BoqUI.inline(audit,row):'')+details(x):'');
     };
     const has=list.some(x=>x.total);
-    view.innerHTML=`<div class="dau"><div><h1>KL Model</h1><p class="mut">${esc(p.ten)}${p.file?' · '+esc(p.file):''} · ${list.length} dòng</p></div><div class="hang"><a class="nut" href="#mo-hinh">Nhập mô hình</a><a class="nut" href="#cau-kien">Thêm từ Cấu kiện</a><a class="nut primary" href="#tong-quan">Xem cách ra giá</a></div></div>
+    view.innerHTML=`<div class="dau"><div><h1>KL Model</h1><p class="mut">${esc(p.ten)}${p.file?' · '+esc(p.file):''} · ${list.length} dòng</p></div><div class="hang"><a class="nut" href="#mo-hinh">Nhập mô hình</a><a class="nut" href="#cau-kien">Thêm từ Cấu kiện</a><a class="nut" href="#tong-quan">Xem cách ra giá</a></div></div>
+      ${audit?.flow?BoqUI.banner(audit):''}
       <div class="hang floorFilter"><label for="billFloor">Tầng / khu vực</label><select id="billFloor"><option value="">Tất cả các tầng</option>${zones(p,floor)}</select><span class="mut sm">Giá nguồn để đối chiếu · Báo giá chỉ lấy từ KLCT</span></div>
       <div class="hang filters">${['',...stages].map(k=>action('stage',(k||(floor?'Mọi giai đoạn':'Cả công trình'))+'<b>'+subtotal(k?all.filter(x=>(x.row.phase||group(x.o))===k):all)+'</b>',k,k===stage?'ch':'')).join('')}</div>
       <div class="summary">${[['Trực tiếp',sum.T],['Giá vốn',sum.von],['Trước VAT',sum.truoc],['Sau VAT '+g.S.pg.vat+'%',sum.sau]].map(([t,x])=>`<div><span>${esc(t)}</span><strong>${has?cash(x):'—'}</strong></div>`).join('')}</div>
       <div><p class="${missing?'warn':'mut'}">${missing?`Tạm tính ${list.length-missing}/${list.length} dòng. Còn ${missing} dòng thiếu giá hoặc chờ kiểm tra. `:''}</p>
       ${has?`<p>Lợi nhuận ${cash(sum.ln)} · Biên lợi nhuận ${g.so(sum.ln/sum.truoc*100)}%</p>`:''}<p class="mut sm">Giá tham chiếu của nguồn trước VAT theo GP–TA, có thể gồm giá tham khảo. Bấm vào dòng để xem công thức, thay mẫu hoặc bổ sung giá.</p></div>
-      ${audit?BoqUI.banner(audit):''}
       ${issuePanel(p)}
       ${p.kv.map(k=>{
         const rows=list.filter(x=>x.row.zone===k.id);if(!rows.length)return '';
         return `<div class="zone"><div class="dau"><h2>${esc(k.ten)}</h2><span>${rows.length} dòng · ${subtotal(rows)}</span></div><div class="billLine headings"><span>Cấu kiện</span><span>Khối lượng</span><span>Đơn giá</span><span>Thành tiền</span><span></span></div>${rows.map(item).join('')}</div>`;
       }).join('')}
       ${list.length?'':'<p>Chưa có dòng nào trong phần này. Nhập mô hình hoặc mở một mẫu GP–TA rồi chọn <b>Thêm vào công trình</b>.</p>'}`;
+    if(returnRow){
+      const target=document.getElementById('r'+returnRow);
+      returnRow='';
+      requestAnimationFrame(()=>{
+        if(!target?.isConnected)return;
+        target.scrollIntoView({block:'center'});target.focus({preventScroll:true});
+      });
+    }
     $('#billFloor').onchange=e=>{floor=e.target.value;expanded='';draw()};
     if(p.skip?.length&&typeof p.skip[0]==='string'&&issueDraft?.p!==p&&window.linkSceneSKP&&
         (db.local||p.previewId)&&/\.skp$/i.test(p.file))linkScene();
@@ -437,9 +453,7 @@ window.Projects=(()=>{
     $('#skp').hidden=!show;view.hidden=mode!=='klct'&&mode!=='soat-sot'&&mode!=='bao-gia'&&mode!=='boc-khoi-luong'&&(mode!=='mo-hinh'||show);
     window.Quote?.close();
     const audit=p&&window.Boq&&window.BoqSource&&window.BoqUI?Boq.analyze(p,g):null;
-    const nav=$('#boqTab');
     if(audit&&window.KLCT)audit.flow=KLCT.build(audit,g);
-    if(nav)nav.textContent='BoQ mẫu'+(audit?.flow?' ('+audit.flow.pending+')':'');
     if(p&&['soat-sot','klct','bao-gia'].includes(mode)&&!audit?.flow){
       const fallback=location.origin==='http://127.0.0.1:8768';
       view.innerHTML='<p>Chưa tải được dữ liệu BoQ.</p>'+(fallback?
@@ -455,7 +469,7 @@ window.Projects=(()=>{
       else{
         const owner=pid;
         const open=mode==='klct'?KLCT.open:BoqUI.open;
-        open(view,audit,{id:owner,g,form,unlinked:issueList(p).filter(x=>!x.row).length,edit:editRow,manual:boqManual,importBackup:importBoq,save:async next=>{
+        open(view,audit,{id:owner,g,form,back:backToModel,unlinked:issueList(p).filter(x=>!x.row).length,edit:editRow,manual:boqManual,importBackup:importBoq,save:async next=>{
           if(owner!==pid||current()!==p)throw Error('Công trình đã thay đổi. Mở lại rà soát.');
           await save(next,owner);
         }});
@@ -479,7 +493,10 @@ window.Projects=(()=>{
     if(!p)view.innerHTML=`<h1>${mode==='mo-hinh'?'Mô hình 3D':'KL Model'}</h1><p>Tạo công trình để nhập mô hình SketchUp hoặc thêm cấu kiện từ GP–TA.</p><div>${action('new','Tạo công trình','','ch')}</div>`;
     else renderBill(p,audit);
   }
-  function render(m,data){g=data;mode=m;draw()}
+  function render(m,data){
+    if(m==='boc-khoi-luong'&&mode!==m&&current()&&window.BoqUI)BoqUI.start(null);
+    g=data;mode=m;draw();
+  }
   window.themGP=add;
   $('#newProject').onclick=()=>projectForm();
   $('#projectInfo').onclick=()=>projectForm(true);
@@ -487,7 +504,11 @@ window.Projects=(()=>{
   document.addEventListener('click',e=>{
     const el=e.target.closest('[data-action]');if(!el)return;
     const {action:a,row:id}=el.dataset,p=current(),row=p?.rows.find(r=>r.id===id),owner=pid;
-    if(a==='boq')BoqUI.jump(id,pid);
+    if(a==='startBoq'&&p){
+      BoqUI.start(pid,id);
+      if(mode==='soat-sot'){e.preventDefault();draw()}
+    }
+    if(a==='boq')BoqUI.jump(id,pid,el.closest('[data-origin]')?.dataset.origin);
     if(a==='add')add(id);
     if(a==='new')projectForm();
     if(a==='cancel')dialog.close();

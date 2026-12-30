@@ -1,19 +1,14 @@
-.bqStrip,.bqNotice{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--acct);background:var(--sheet);text-decoration:none;color:var(--ink);font-size:14px}
-.bqStrip strong{margin-left:auto;color:var(--acct)}
+.bqNotice{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--acct);background:var(--sheet);text-decoration:none;color:var(--ink);font-size:14px}
 @media print{.bqConflict{display:none!important}}
 .bqConflict{padding:10px 14px;font-size:14px}
 .bqNotice{font-size:13px;color:var(--acct);margin:8px 0}
-.bqStrip:hover,.bqNotice:hover{border-color:var(--acct)}
-.bqStats{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
-#projectView .bqStats button{display:grid;text-align:left;justify-content:start;padding:14px 18px;border-color:var(--line);background:var(--sheet);color:var(--ink);white-space:normal}
-.bqStats b{font-size:24px;font-weight:550}
-.bqStats small,.bqPane small{display:block;color:var(--mut);font-size:14px}
+.bqNotice:hover{border-color:var(--acct)}
+.bqPane small{display:block;color:var(--mut);font-size:14px}
 .bqTabs{display:flex;gap:8px;flex-wrap:wrap;padding-block:4px}
 .bqTabs button{flex:none}
 .bqPane{display:block}
-.bqHint{max-width:none}
+.bqIntro{max-width:none}
 #projectView .bqExtraLinks button{white-space:normal}
-.bqPane .bqTools+.dau{margin-top:8px}
 .bqPane>p,.bqPane>.dau{margin-bottom:14px}
 .bqSrc .hang button{white-space:normal}
 .bqInline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px;background:var(--sheet);border-left:2px solid var(--acct);font-size:14px}
@@ -26,12 +21,11 @@
 .bqPane{padding-bottom:64px}
 .bqTools{display:grid;grid-template-columns:2fr 1.4fr 1fr;gap:10px}
 .bqTools>*{width:100%}
-.bqCount{margin:10px 0 18px}
-.bqPane h3{margin-top:20px;padding:14px 0 10px;border-bottom:2px solid var(--ink);display:flex;align-items:center;gap:14px}
+.bqPane>h3{margin-top:20px;padding:14px 0 10px;border-bottom:2px solid var(--ink);display:flex;align-items:center;gap:14px}
 .bqPane h3 small{margin-left:auto}
 .bqItem,.bqSrc{border-bottom:1px solid var(--line)}
 #projectView .bqLine>button{display:grid;align-items:center;grid-template-columns:48px 1fr 125px 135px 16px;text-align:left;width:100%;gap:10px;white-space:normal;padding:14px 12px;border:none;border-radius:0;background:var(--sheet);color:var(--ink);font-size:15px}
-#projectView .bqLine>button:hover,#projectView .bqLine>button[aria-expanded=true],#projectView .bqStats button:hover{background:color-mix(in srgb,var(--ink) 8%,var(--sheet))}
+#projectView .bqLine>button:hover,#projectView .bqLine>button[aria-expanded=true]{background:color-mix(in srgb,var(--ink) 8%,var(--sheet))}
 .bqLine>button>span:is(:nth-child(3),:nth-child(4)){text-align:right}
 .bqCode{color:var(--mut)}
 .bqPill{justify-self:end;padding:3px 7px;border:1px solid var(--line);border-radius:4px;color:var(--mut);font-size:13px;white-space:nowrap}
@@ -44,9 +38,6 @@
 .bqSrc small{margin-top:4px}
 #projectDialog [data-bq=jump]{white-space:normal;margin-bottom:6px}
 @media(max-width:850px){
-.bqStats{grid-template-columns:1fr 1fr;gap:6px}
-#projectView .bqStats button{padding:10px 12px}
-.bqStats b{font-size:19px}
 .bqTools{grid-template-columns:1fr 1fr}
 .bqTools input{grid-column:span 2}
 #projectView .bqLine>button{grid-template-columns:40px minmax(0,1fr) auto;gap:8px;padding:12px 8px;font-size:14px}
@@ -54,14 +45,11 @@
 .bqLine>button>span:nth-child(4){grid-column:3;grid-row:1}
 .bqLine>button>span:last-child{display:none}
 .bqMore{padding:12px}
-.bqStrip{gap:4px 12px}
-.bqStrip b{width:100%}
-.bqStrip strong{margin:4px 0 0;width:100%}
 }
 
 .bqGroup,.bqLine,.bqDecide{display:flex;align-items:center;gap:8px}
 .bqGroup{flex-wrap:wrap;justify-content:space-between;border-bottom:2px solid var(--ink);padding:18px 0 10px}
-.bqGroup h3{margin:0;border:0;padding:0}
+.bqGroup h3{display:flex;align-items:center;gap:10px;margin:0;border:0;padding:0}
 .bqLine{background:var(--sheet)}
 .bqLine>button{flex:1}
 .bqDecide{padding-right:12px;flex:none}
@@ -84,3 +72,86 @@
 .klRow>:first-child{grid-column:span 2}
 .klRow [data-title]::before{display:block;content:attr(data-title);font-weight:400;color:var(--mut);font-size:12px}
 }
+.bqPath{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:center;background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:0 18px}
+.bqPath>a:not(.nut){position:relative;display:flex;gap:12px;align-items:center;color:var(--ink);text-decoration:none;padding:15px 0}
+.bqPath i{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;font-size:14px;font-style:normal;font-weight:600;border:1px solid var(--line);color:var(--mut)}
+.bqPath [aria-current] i,.bqPath>a:hover i{color:var(--acct);background:color-mix(in srgb,var(--acc) 12%,var(--sheet));border-color:var(--acct)}
+.bqPath a[aria-current] b,.bqPath>a:hover b{color:var(--acct)}
+.bqPath>a:nth-child(-n+2):after{content:"";position:absolute;right:16%;width:8px;height:8px;border-top:1px solid var(--mut);border-right:1px solid var(--mut);transform:rotate(45deg)}
+.bqPath small{display:block;color:var(--mut);font-size:14px}
+.bqExplain,.bqContext{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;grid-column:1/-1;color:var(--mut);padding:11px 0;font-size:14px;border-top:1px solid var(--line)}
+.bqExplain span,.bqContext span{flex:1 1 270px}
+.bqExplain b,.bqContext b{color:var(--ink);font-weight:550}
+.bqExplain a{color:var(--acct)}
+.bqContext,.bqSrc.bqFocus{background:color-mix(in srgb,var(--acc) 7%,var(--sheet));border:0;border-left:3px solid var(--acc);padding:12px}
+.bqEmpty{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:20px 0}
+.bqTabs select{margin-left:auto;width:auto;min-height:38px;font-size:14px}
+#projectView .bqTabs button:not(.ch){background:var(--sheet)}
+#projectView .bqGroup button{font-size:13px;min-height:32px;padding:4px 10px}
+.bqGroup h3{font-size:17px}
+.bqPane .bqIntro{margin-bottom:10px}
+.bqPane .bqFilters+.dau{margin-top:8px;margin-bottom:0}
+.bqCount{margin:4px 0}
+.bqGroup{padding-top:14px}
+#projectView .bqLine>button small{font-size:13px;margin-top:3px}
+#projectView .bqDecide button:first-child:not(.isTaken){border-color:color-mix(in srgb,var(--mut) 68%,var(--sheet))}
+@media(max-width:850px){
+.bqPath{grid-template-columns:repeat(3,minmax(0,1fr));padding:0 12px}
+.bqPath>a.nut{grid-column:1/-1;margin:0 0 12px}
+.bqPath>a:nth-child(-n+2):after{right:10%}
+}
+@media(max-width:620px){
+.bqPath>a:not(.nut){display:grid;text-align:center;justify-items:center;gap:5px;font-size:14px;padding:10px 0}
+.bqPath small{font-size:12px}
+.bqPath>a:nth-child(-n+2):after{top:22px;right:-2px}
+.bqPath i{width:24px;height:24px;font-size:12px}
+.bqTabs select{width:100%}
+.bqExplain{font-size:13px}
+#projectView .bqTabs button{padding-inline:6px}
+.bqContext span{overflow-wrap:anywhere}
+.bqLine>button>span:nth-child(2){grid-column:2/-1}
+#projectView .bqLine>button>span:nth-child(4){grid-row:2}
+.bqSrc .hang{width:100%}
+#projectView .bqInline button{width:100%}
+#projectView .bqInline{flex-direction:column;align-items:stretch}
+}
+
+
+#projectView:has(.bqReview){gap:14px;padding-top:18px}
+.bqHead{position:relative}
+.bqFiles>summary,.bqFilters>summary{font-size:14px}
+.bqFiles>summary{padding:0 10px;border:1px solid var(--line);border-radius:4px;min-height:38px}
+.bqFiles>div{position:absolute;right:0;top:100%;background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:8px;z-index:2}
+.bqFiles:not([open])>div,.bqFilters:not([open])>.bqTools{display:none}
+.bqReview:not(:has(>.nut)){grid-template-columns:repeat(3,minmax(0,1fr))}
+.bqTools{margin-bottom:10px}
+.bqFilters>summary{min-height:32px;color:var(--mut)}
+.bqPane .bqCount{max-width:none}
+.bqList .bqGroup:first-child{padding-top:8px}
+@media(min-width:851px){
+.bqFiles>summary,.bqFilters>summary{display:none}
+.bqFiles>div{position:static;border:0;padding:0;background:none}
+}
+@media(max-width:850px){
+.bqHead .mut{display:none}
+#projectView .bqHead h1{font-size:24px;margin:0}
+.bqPane .bqCount{font-size:13px}
+#projectView:has(.bqReview){gap:10px;padding-top:14px}
+.bqTabs select{font-size:13px}
+.bqPane .bqFilters+.dau{gap:4px}
+#projectView .bqGroup button{min-height:36px}
+.bqPath.bqReview>.nut{display:none}
+.bqGroup{gap:4px}
+.bqCount{margin:0}
+.bqPath.bqReview{padding-inline:8px}
+.bqPath.bqReview .bqExplain{padding-block:8px}
+}
+
+.bqContext small{display:block;font-size:14px;margin-top:4px}
+.bqPane .bqContext{margin-bottom:12px}
+.bqContext+.bqPane .bqList .bqGroup{padding-top:0}
+#projectView .bqDecide .isTaken{font-weight:600}
+.bqFloor{border-top:1px solid var(--line)}
+.bqFloor summary{font-size:14px;min-height:46px}
+.bqFloor summary b{margin-left:auto;text-align:right}
+.bqFloor summary:hover{color:var(--acct)}

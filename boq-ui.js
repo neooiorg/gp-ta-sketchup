@@ -6,37 +6,90 @@ window.BoqUI=(()=>{
   const pill=(t,bad)=>`<span class="bqPill ${bad?'hot':t==='Đủ'||t==='Hợp lý'?'ok':''}">${esc(t)}</span>`;
   const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d');
   const cash=n=>Number.isFinite(n)?fmt(Math.round(n))+' đ':'—';
-  const clean=()=>({tab:'items',filter:'',q:'',group:'',expanded:''});
+  const clean=(tab='items')=>({tab,filter:'',q:'',group:'',expanded:'',row:'',filters:false});
+  const first=a=>a.matched?'linked':a.open.length?'links':'items';
   let state=clean(),owner;
-  function banner(a){
-    return `<a href="#soat-sot" class="bqStrip"><b>BoQ mẫu</b><span>${a.matched}/265 đã ghép</span><span>${a.flow.taken.length} ghi nhận</span><span>${a.flow.skipped.length} bỏ qua</span><span>${a.flow.pending} chưa xử lý</span><strong>Chọn đầu việc →</strong></a>`;
+  const desktop=matchMedia('(min-width:851px)');
+  desktop.addEventListener('change',()=>{
+    for(const el of document.querySelectorAll('.bqFiles,.bqFilters')){
+      el.open=desktop.matches||el.classList.contains('bqFilters')&&!!(state.q||state.filter||state.group);
+    }
+  });
+  function banner(a,review=false){
+    const linked=Object.values(a.records).filter(r=>r.src.length);
+    const done=linked.filter(r=>r.choice!=='pending').length;
+    const {flow:f,matched:n}=a,unmapped=a.open.length;
+    const link=(tab,text,cl='')=>`<a class="${cl}" href="#soat-sot" data-action="startBoq" data-row="${tab}">${text}</a>`;
+    const next=done<n?'Rà soát '+(n-done)+' đầu việc':unmapped?'Ghép công tác':'Mở BoQ mẫu';
+    const action=review?(f.taken.length?'<a class="nut primary" href="#klct">Xem KLCT →</a>':''):
+      link(done===n&&unmapped?'links':first(a),next+' →','nut primary bqStrip');
+    return `<div class="bqPath ${review?'bqReview':''}" aria-label="Tiến độ cả công trình">
+      <a href="#boc-khoi-luong" ${review?'':'aria-current="step"'}><i>1</i><span><b>KL Model</b><small>${a.p.rows.length} dòng nguồn</small></span></a>
+      <a href="#soat-sot" data-action="startBoq" data-row="${first(a)}" ${review?'aria-current="step"':''}><i>2</i><span><b>BoQ mẫu</b><small>${n?done+'/'+n+' đã xử lý':unmapped?'Chờ ghép mã':'Chưa có nguồn'}</small></span></a>
+      <a href="#klct"><i>3</i><span><b>KLCT</b><small>${f.taken.length} đã ghi nhận</small></span></a>
+      ${action}
+      <div class="bqExplain">${review?
+        '<span><b>Ghi nhận</b> đưa tổng khối lượng của đầu việc vào KLCT. <b>Bỏ qua</b> giữ nguyên số đo gốc.</span>':
+        `<span>Cả công trình có <b>${n} đầu việc đã ghép</b> từ KL Model. Các dòng cùng mã được cộng theo từng đầu việc.</span>`}
+        ${review?(f.missing.length?btn('filter',f.missing.length+' mục cần bổ sung','missing'):''):unmapped?link('links',unmapped+' công tác chờ ghép →'):''}
+      </div></div>`;
   }
   function open(view,a,api){
     const {p,b,ct,records,t,open:pending,parts}=a;
-    if(owner!==api.id){owner=api.id;state=clean()}
+    if(owner!==api.id){owner=api.id;state=clean(first(a))}
     const $=q=>view.querySelector(q),u=state;
     const flow=a.flow;
     let visible=[];
-    const tabs=[['items','Đầu việc',S.DONG.length],['extra','Phát sinh',flow.extras.length],['links','Chưa ghép',pending.length],['checks','Soát chéo',t.scTon],['scope','Phạm vi',t.kbTrong],['docs','Hồ sơ',t.hsThieu],['sum','Tổng hợp','']];
+    const tabs=[['linked','Đã ghép',a.matched],['links','Chờ ghép',pending.length],['items','Toàn bộ mẫu',S.DONG.length]];
+    const more=[['extra','Phát sinh',flow.extras.length],['checks','Soát chéo',t.scTon],['scope','Phạm vi',t.kbTrong],['docs','Hồ sơ',t.hsThieu],['sum','Tổng hợp',null]];
     const needs=v=>S.CAN_XU_LY.includes(v.status);
-    const summary=`<div class="dau"><div><h1>BoQ mẫu</h1><p class="mut">${esc(p.ten)} · ${p.rows.length} dòng nguồn · ${a.matched}/265 mã đã ghép</p></div>
-      <div class="hang">${btn('import','Nhập JSON BoQ')}${btn('excel','Xuất Excel BoQ')}<a class="nut primary" href="#klct">Xem KLCT →</a></div></div>
-      <div class="bqStats">${[['Chưa xử lý',flow.pending,'pending'],['Đã ghi nhận',flow.taken.length,'take'],['Bỏ qua',flow.skipped.length,'skip'],['Cần bổ sung',flow.missing.length,'missing']].map(([title,num,key])=>`<button data-bq="filter" data-v="${key}"><small>${title}</small><b>${num}</b></button>`).join('')}</div>
-      <div class="bqTabs">${tabs.map(([k,name,n])=>btn('tab',name+(n!==''?' ('+n+')':''),k,k===u.tab?'ch':'')).join('')}</div>
-      <p class="mut sm bqHint">Chỉ mục ghi nhận vào KLCT mới được tính giá. Bỏ qua giữ nguyên số đo nguồn. ${api.unlinked?' <a href="#boc-khoi-luong">Còn '+api.unlinked+' đối tượng 3D chưa ghi vào KL Model.</a>':''}</p>
+    const linked=u.tab==='linked';
+    const origin=p.rows.find(row=>row.id===u.row);
+    const focus=origin&&records[u.target];
+    const amount=focus?.src.filter(s=>s.row===origin).reduce((q,s)=>q+s.kl,0);
+    const unit=Boq.byId.get(u.target)?.dvt;
+    const summary=`<div class="dau bqHead"><div><h1>Rà soát BoQ</h1><p class="mut">${esc(p.ten)}</p></div>
+      <details class="bqFiles" ${desktop.matches?'open':''}><summary>Nhập / Xuất</summary><div class="hang">${btn('import','Nhập JSON BoQ')}${btn('excel','Xuất Excel BoQ')}</div></details></div>
+      ${banner(a,true)}
+      <div class="bqTabs">${tabs.map(([k,name,n])=>btn('tab',name+' ('+n+')',k,k===u.tab?'ch':'')).join('')}
+        <select aria-label="Phát sinh và kiểm tra"><option value="" disabled ${tabs.some(([k])=>k===u.tab)?'selected':''}>Phát sinh &amp; kiểm tra</option>${more.map(([k,t,n])=>opt(k,t+(n==null?'':' ('+n+')'),u.tab)).join('')}</select></div>
+      ${u.target&&!origin?btn('tab','← Xem tất cả đầu việc',u.tab):''}
+      ${origin?`<div class="bqContext"><span>${esc(p.kv.find(z=>z.id===origin.zone)?.ten)} · <b>${esc(origin.name||origin.code)}</b>${focus?`<small>${amount?'Dòng này góp '+fmt(amount)+' '+esc(unit):'Dòng này chỉ góp chi phí'} · Tổng nguồn ${esc(u.target)} của cả công trình <b>${fmt(focus.original)} ${esc(unit)}</b></small>`:''}</span>${btn('back','← Về dòng KL Model',origin.id)}${btn('tab','Xem tất cả',u.tab)}</div>`:''}
       ${a.conflicts.length?'<div class="hang warn">Phạm vi mâu thuẫn với khối lượng đã có. '+btn('filter','Kiểm tra '+a.conflicts.length+' đầu việc','KIỂM LẠI')+'</div>':''}
       ${!ct.kiemgia?'<div class="hang">Bản nhập đang tắt kiểm tra đơn giá. '+btn('price','Bật kiểm tra giá')+'</div>':''}
       <section class="bqPane"></section>`;
     view.innerHTML=summary;
     const pane=$('.bqPane');
-    const source=s=>`<div class="bqSrc"><div><b>${esc(s.zone)} · ${esc(s.name)}</b><small>${esc(s.ma==='*'?s.row.code:s.ma+' · '+s.task)} · ${fmt(s.q)} ${esc(s.dv)}${s.kl&&s.dest.dvt!==s.dv?' → '+fmt(s.kl)+' '+esc(s.dest.dvt):''}${s.costOnly?' · Chỉ cộng tiền':''} · ${esc(s.reason||cash(s.amount))}</small>${s.outside?'<small>Ngoài mẫu · '+esc(s.outside)+'</small>':''}</div>
-      <div class="hang">${s.row.boqId?'':btn('map','Ghép mã',parts.indexOf(s))}${btn('source',s.row.ids?.length?'Xem vị trí':'Sửa dòng',s.row.id)}</div></div>`;
+    $('.bqTabs select').onchange=e=>{state=clean(e.target.value);open(view,a,api)};
+    const source=s=>`<div class="bqSrc ${s.row===origin?'bqFocus':''}"><div><b>${esc(s.zone)} · ${esc(s.name)}</b><small>${esc(s.ma==='*'?s.row.code:s.ma+' · '+s.task)} · ${fmt(s.q)} ${esc(s.dv)}${s.kl&&s.dest.dvt!==s.dv?' → '+fmt(s.kl)+' '+esc(s.dest.dvt):''}${s.costOnly?' · Chỉ cộng tiền':''} · ${esc(s.reason||cash(s.amount))}</small>${s.outside?'<small>Ngoài mẫu · '+esc(s.outside)+'</small>':''}</div>
+      <div class="hang">${btn('back','KL Model ↗',s.row.id)}${s.row.boqId?'':btn('map','Ghép mã',parts.indexOf(s))}${btn('source',s.row.ids?.length?'Xem vị trí':'Sửa dòng',s.row.id)}</div></div>`;
+    function sourceGroups(parts,unit){
+      const groups=new Map();
+      for(const s of parts){
+        if(!groups.has(s.row.zone))groups.set(s.row.zone,[]);
+        const group=groups.get(s.row.zone);
+        if(s.row===origin)group.unshift(s);
+        else group.push(s);
+      }
+      if(groups.size<2)return [...groups.values()].flat().map(source).join('');
+      return [...groups.values()].sort((x,y)=>Number(y[0].row===origin)-Number(x[0].row===origin)).map(group=>{
+        const qty=group.reduce((n,s)=>n+s.kl,0);
+        return `<details class="bqFloor" ${group[0].row===origin?'open':''}>
+          <summary>${esc(group[0].zone)} · ${group.length} nguồn <b>${qty?fmt(qty)+' '+esc(unit):'Chỉ cộng tiền'}</b></summary>
+          ${group.map(source).join('')}</details>`;
+      }).join('');
+    }
     function item(d){
       const r=records[d.id],id=d.id,expanded=u.expanded===id;
       const issue=flow.all.find(l=>l.id===id).error;
+      const showIssue=issue&&r.choice!=='skip'&&(r.choice==='take'||r.src.length);
+      const badge=r.choice==='skip'?'Bỏ qua':showIssue?issue:r.choice==='take'?'Đã ghi nhận':
+        r.fixed?'Đã chỉnh':r.estimated&&!r.confirmed?'Tạm tính':r.src.length?'Chờ chọn':'Chưa xử lý';
+      const zones=[...new Set(r.src.map(s=>s.zone).filter(Boolean))];
+      const from=r.src.length?[r.src.length+' nguồn',zones.length>2?zones.length+' tầng / khu vực':zones.join(', ')].filter(Boolean).join(' · '):'';
       return `<article class="bqItem" data-choice="${r.choice}"><div class="bqLine"><button type="button" data-bq="toggle" data-v="${id}" aria-expanded="${expanded}">
-        <span class="bqCode">${id}</span><span><b>${esc(d.ten)}</b><small>${[d.cao?'Dễ sót':'',r.src.length?r.src.length+' nguồn':'',r.confirmed?'Đã duyệt mẫu':r.estimated?'Theo định mức':'',esc(r.xl)].filter(Boolean).join(' · ')}</small></span>
-        <span>${fmt(r.kl)} ${d.dvt}</span>${pill(r.choice==='skip'?'Bỏ qua':r.choice==='take'?issue||'Đã ghi nhận':r.fixed?'Đã chỉnh':r.estimated&&!r.confirmed?'Tạm tính':r.src.length?'Có nguồn':'Chưa xử lý',r.choice==='take'&&!!issue)}<span>${expanded?'−':'+'}</span></button>
+        <span class="bqCode">${id}</span><span><b>${esc(d.ten)}</b><small>${[esc(from),!from&&d.cao?'Dễ sót':'',r.confirmed?'Đã duyệt mẫu':r.estimated?'Theo định mức':'',esc(r.xl)].filter(Boolean).join(' · ')}</small></span>
+        <span>${fmt(r.kl)} ${d.dvt}</span>${pill(badge,showIssue)}<span>${expanded?'−':'+'}</span></button>
         <div class="bqDecide">${btn('take','Ghi nhận',id,r.choice==='take'?'isTaken':'')}${btn('skip','Bỏ qua',id,r.choice==='skip'?'isSkipped':'')}</div></div>
         ${expanded?`<div class="bqMore"><p>${esc(d.cach)} · ${esc(d.sot)}</p>
           <small>${esc([d.gd,d.dm,d.ho,d.dk&&S.CAUHOI.find(q=>q.k===d.dk)?.ten,d.dk&&(ct.kb[d.dk]||'Chưa rõ')].filter(Boolean).join(' · '))}</small>
@@ -45,30 +98,43 @@ window.BoqUI=(()=>{
           ${r.estimated&&!r.confirmed&&!r.fixed?'<p class="warn">Tạm tính theo mẫu cấu kiện. Đối chiếu hồ sơ trước khi chốt.</p>':''}
           ${a.conflicts.includes(id)?'<p class="warn">Phạm vi đang loại trừ đầu việc này. Kiểm tra lại trước khi tính tiền.</p>':''}
           <div class="hang">${r.estimated&&!r.fixed&&r.status==='Đủ'?btn('confirm',r.confirmed?'Bỏ duyệt mẫu':'Duyệt tạm tính',id,'ch'):''}${btn('adjust','Chốt KL / đơn giá',id)}${btn('note','Ghi chú',id)}${r.choice!=='pending'?btn('pending','Đưa về chưa xử lý',id):''}${d.dk?btn('scope','Xem phạm vi',d.dk):''}<a class="nut" href="#cau-kien">Thêm từ cấu kiện</a></div>
-          ${r.src.map(source).join('')}</div>`:''}</article>`;
+          ${sourceGroups(r.src,d.dvt)}</div>`:''}</article>`;
     }
     function list(){
       const q=norm(u.q.trim()),rows=S.DONG.filter(d=>{
         const r=records[d.id];
-        return (!u.group||u.group===d.nhom)&&(!q||norm([d.id,d.ten,d.dm,d.ho,d.sot].join(' ')).includes(q))&&
+        return (!linked||r.src.length)&&(!u.target||d.id===u.target)&&(!u.group||u.group===d.nhom)&&(!q||norm([d.id,d.ten,d.dm,d.ho,d.sot].join(' ')).includes(q))&&
           (!u.filter||u.filter===r.choice||u.filter==='missing'&&flow.missing.some(l=>l.id===d.id)||u.filter===r.status&&!(r.status==='Đủ'&&r.estimated&&!r.confirmed)||u.filter==='risk'&&d.cao&&r.status==='SÓT'||u.filter==='linked'&&r.src.length||u.filter==='need'&&needs(r)||u.filter==='estimate'&&r.estimated&&!r.confirmed&&r.status==='Đủ');
       });
       visible=rows;
-      const extra=flow.extras.filter(l=>l.choice===u.filter||u.filter==='missing'&&l.choice==='take'&&l.error);
+      const extra=linked?[]:flow.extras.filter(l=>l.choice===u.filter||u.filter==='missing'&&l.choice==='take'&&l.error);
       $('.bqExtraLinks').innerHTML=extra.map(l=>btn('extra',l.id+' · '+l.d.ten+' · '+KLCT.states[l.choice],l.index)).join('');
       $('.bqList').innerHTML=S.NHOM.map(n=>{
         const group=rows.filter(d=>d.nhom===n.ma);
-        return group.length?`<div class="bqGroup"><h3>${n.ma} · ${esc(n.ten)} <small>${group.length}</small></h3><div class="hang">${btn('groupTake','Ghi nhận nhóm',n.ma)}${btn('groupSkip','Bỏ qua nhóm',n.ma)}</div></div>${group.map(item).join('')}`:'';
+        return group.length?`<div class="bqGroup"><h3>${n.ma} · ${esc(n.ten)} <small>${group.length}</small></h3><div class="hang">${group.length>1?btn('groupTake','Ghi nhận nhóm',n.ma)+btn('groupSkip','Bỏ qua nhóm',n.ma):''}</div></div>${group.map(item).join('')}`:'';
       }).join('')||'<p>Không có đầu việc phù hợp.</p>';
       for(const el of pane.querySelectorAll('.bqDecide button'))el.setAttribute('aria-pressed',String(records[el.dataset.v].choice===el.dataset.bq));
-      $('.bqCount').textContent=rows.length+' đầu việc · Thao tác nhóm chỉ áp dụng cho các dòng đang hiển thị.';
+      const shown=rows.map(d=>records[d.id]);
+      const ready=rows.filter(d=>records[d.id].src.length&&records[d.id].choice==='pending'&&S.canBoc(d,ct)).length;
+      $('.bqCount').textContent=rows.length+' đầu việc · '+shown.filter(r=>r.choice==='take').length+' ghi nhận · '+shown.filter(r=>r.choice==='skip').length+' bỏ qua';
+      const bulk=$('[data-bq=takeLinked]');
+      bulk.hidden=ready<2||!!origin;bulk.textContent='Ghi nhận '+ready+' mục đã ghép';
+      $('[data-bq=reset]').hidden=!(u.q||u.filter||u.group);
+      if(!rows.length&&!extra.length){
+        $('.bqList').innerHTML=`<div class="bqEmpty">${u.q||u.filter||u.group?'Không có kết quả trong bộ lọc này.':origin?'Dòng này không còn đầu việc đã ghép.':'Chưa có đầu việc nào được ghép.'} ${pending.length?btn('tab','Ghép công tác','links'):''} ${btn('tab','Xem toàn bộ mẫu','items')}</div>`;
+      }
     }
     function render(){
-      if(u.tab==='items'){
-        pane.innerHTML=`<div class="bqTools"><input aria-label="Tìm đầu việc" placeholder="Tìm tên, mã BoQ, định mức…" value="${esc(u.q)}">
+      if(u.tab==='items'||linked){
+        pane.innerHTML=`${linked?'':'<p class="mut sm bqIntro">Mẫu gồm cả những đầu việc chưa có số đo. Mở một mục để bổ sung khối lượng hoặc đơn giá.</p>'}<details class="bqFilters" ${desktop.matches||u.filters||u.filter||u.q||u.group?'open':''}><summary>Tìm và lọc đầu việc</summary><div class="bqTools"><input aria-label="Tìm đầu việc" placeholder="Tìm tên, mã BoQ, định mức…" value="${esc(u.q)}">
           <select aria-label="Nhóm công việc">${opt('','Tất cả 20 nhóm',u.group)+S.NHOM.map(n=>opt(n.ma,n.ma+' · '+n.ten,u.group)).join('')}</select>
-          <select aria-label="Trạng thái">${[['','Tất cả trạng thái'],['pending','Chưa xử lý'],['take','Ghi nhận'],['skip','Bỏ qua'],['missing','Cần bổ sung'],['need','Cần xử lý'],['risk','Dễ sót chưa bóc'],['linked','Đã ghép'],['estimate','Tạm tính cần duyệt'],...[...S.CAN_XU_LY,'Đủ','Đã xử lý','Không áp dụng'].map(x=>[x,x])].map(([k,v])=>opt(k,v,u.filter)).join('')}</select></div>
-          <div class="dau"><p class="mut sm bqCount"></p><div class="hang">${btn('filter','Đã ghép ('+a.matched+')','linked')}${btn('takeLinked','Ghi nhận các mục đã ghép')}</div></div><div class="bqExtraLinks hang"></div><div class="bqList"></div>`;
+          <select aria-label="Trạng thái">${[['','Tất cả trạng thái'],['pending','Chưa xử lý'],['take','Ghi nhận'],['skip','Bỏ qua'],['missing','Cần bổ sung'],['need','Cần xử lý'],['risk','Dễ sót chưa bóc'],['estimate','Tạm tính cần duyệt'],...[...S.CAN_XU_LY,'Đủ','Đã xử lý','Không áp dụng'].map(x=>[x,x])].map(([k,v])=>opt(k,v,u.filter)).join('')}</select></div></details>
+          <div class="dau"><p class="mut sm bqCount"></p><div class="hang">${btn('reset','Xóa bộ lọc')}${btn('takeLinked','Ghi nhận')}</div></div><div class="bqExtraLinks hang"></div><div class="bqList"></div>`;
+        if(u.target){
+          $('.bqFilters').hidden=true;
+          $('.bqCount').parentElement.hidden=true;
+        }
+        $('.bqFilters').ontoggle=e=>{if(!desktop.matches)u.filters=e.target.open};
         $('.bqTools input').oninput=e=>{u.q=e.target.value;list()};
         const [group,filter]=pane.querySelectorAll('select');
         group.onchange=e=>{u.group=e.target.value;list()};
@@ -76,8 +142,14 @@ window.BoqUI=(()=>{
         list();
       }
       if(u.tab==='extra')pane.innerHTML=`<div class="dau"><p>Phát sinh dùng đơn giá bán trước VAT. Chỉ các mục ghi nhận mới vào KLCT.</p>${btn('extra','Thêm phát sinh','-1','ch')}</div>${flow.extras.map(l=>`<div class="bqSrc"><div><b>${esc(l.d.ten)}</b><small>${fmt(l.qty)} ${esc(l.d.dvt)} · ${cash(l.unit)} · ${KLCT.states[l.choice]}</small></div>${btn('extra','Sửa / chọn trạng thái',l.index)}</div>`).join('')}`;
-      if(u.tab==='links')pane.innerHTML=`<p>${pending.length?'Chọn mã BoQ cho công tác chưa rõ loại hoặc quy cách. Sau khi ghép, kiểm tra lựa chọn của đầu việc đích. Mục đã ghi nhận sẽ cập nhật KLCT tự động.':'Không còn công tác chờ ghép.'}</p>${pending.map(source).join('')}
-        ${a.outside.length?'<h3>Ngoài mẫu BoQ · '+a.outside.length+'</h3><p>Giữ trong KL Model, loại khỏi KLCT và báo giá.</p>'+a.outside.map(source).join(''):''}`;
+      if(u.tab==='links'){
+        const unresolved=pending.filter(s=>!origin||s.row===origin),outside=a.outside.filter(s=>!origin||s.row===origin);
+        const last=u.lastLinked;
+        const justLinked=last&&records[last.id]?.src.some(x=>x.row.id===last.row);
+        pane.innerHTML=`${justLinked?`<div class="bqContext"><span>Đã ghép <b>${esc(last.id)} · ${esc(Boq.byId.get(last.id).ten)}</b></span>${btn('mapped','Xem đầu việc →')}</div>`:''}<p>${unresolved.length?'Mỗi dòng dưới đây là một công tác. Chọn “Ghép mã” rồi mở đầu việc đã ghép để ghi nhận.':'Không còn công tác chờ ghép trong phần này.'}</p>
+          ${unresolved.map(source).join('')}${outside.length?'<h3>Ngoài mẫu BoQ · '+outside.length+'</h3><p>Giữ trong KL Model, loại khỏi KLCT và báo giá.</p>'+outside.map(source).join(''):''}
+          ${btn('tab','Xem đầu việc đã ghép →','linked','ch')}`;
+      }
       if(u.tab==='checks')pane.innerHTML=`<div class="dau"><p>31 tỷ lệ tham khảo tính trên nguồn và số chốt, kể cả mục chưa xử lý. Mục bỏ qua được loại khỏi phép tính.</p>${btn('inputs','Số liệu đối chiếu')}</div>
         ${[...t.soat].sort((x,y)=>Number(y.ton)-Number(x.ton)).map(c=>`<div class="bqSrc"><div><b>${esc(c.ten)}</b>
         <small>${fmt(c.a)} ÷ ${fmt(c.b)} = ${fmt(c.tl)} · Ngưỡng ${fmt(c.lo)} – ${fmt(c.hi)}</small>
@@ -99,6 +171,12 @@ window.BoqUI=(()=>{
       }
     }
     render();
+    if(api.unlinked){
+      const hint=document.createElement('p');
+      hint.className='mut sm';
+      hint.innerHTML=`<a href="#boc-khoi-luong">${api.unlinked} đối tượng 3D chưa ghi vào KL Model</a>`;
+      view.append(hint);
+    }
     const dialog=api.form,save=patch=>api.save({...p,boq:{...b,...patch}});
     const field=(name,label,value='',hint='')=>`<label>${esc(label)}<input name="${name}" value="${esc(value)}" placeholder="${esc(hint)}"></label>`;
     const select=(name,label,items,value)=>`<label>${esc(label)}<select name="${name}">${items.map(([k,v])=>opt(k,v,value)).join('')}</select></label>`;
@@ -119,11 +197,21 @@ window.BoqUI=(()=>{
     }
     function mapPart(s){
       const choices=S.DONG.filter(d=>Boq.toUnit(s,d.dvt)>0).map(d=>[d.id,d.id+' · '+d.ten+' ('+fmt(Boq.toUnit(s,d.dvt))+' '+d.dvt+')']);
-      dialog('Ghép công tác vào BoQ',`<p>${esc(s.zone)} · ${esc(s.name)} · ${esc(s.task)} · ${fmt(s.q)} ${esc(s.dv)}</p>`+select('dest','Đầu việc cùng đơn vị hoặc có số đo quy đổi',[['','Tự động'+(s.auto?' · '+s.auto:'')],...choices,['-','Ngoài mẫu BoQ · không tính vào KLCT']],s.row.boqMap?.[s.key])+field('reason','Lý do nếu nằm ngoài mẫu',s.outside),'Lưu ghép mã',fd=>{
+      dialog('Ghép công tác vào BoQ',`<p>${esc(s.zone)} · ${esc(s.name)} · ${esc(s.task)} · ${fmt(s.q)} ${esc(s.dv)}</p>`+select('dest','Đầu việc cùng đơn vị hoặc có số đo quy đổi',[['','Tự động'+(s.auto?' · '+s.auto:'')],...choices,['-','Ngoài mẫu BoQ · không tính vào KLCT']],s.row.boqMap?.[s.key])+field('reason','Lý do nếu nằm ngoài mẫu',s.outside),'Lưu ghép mã',async fd=>{
         const dest=fd.get('dest'),reason=fd.get('reason').trim();
         if(dest==='-'&&!reason)throw Error('Ghi lý do để giữ công tác này ngoài mẫu.');
         const row={...s.row,edited:true,boqMap:{...s.row.boqMap,[s.key]:dest},boqReason:{...s.row.boqReason,[s.key]:dest==='-'?reason:''}};
-        return api.save({...p,rows:p.rows.map(r=>r===s.row?row:r)});
+        const next={...p,rows:p.rows.map(r=>r===s.row?row:r)};
+        const result=Boq.analyze(next,api.g),id=dest||s.auto;
+        const linked=id&&result.records[id]?.src.some(x=>x.row===row&&x.key===s.key);
+        // The store redraws synchronously on save. Keep an explicit route to the newly mapped item.
+        const previous=u.lastLinked;
+        u.lastLinked=linked?{id,row:row.id}:null;
+        try{await api.save(next)}catch(err){u.lastLinked=previous;throw err}
+        if(linked){
+          gNotice('Đã ghép vào '+id+' · '+Boq.byId.get(id).ten);
+        }else gNotice(dest==='-'?'Đã giữ công tác ngoài mẫu':'Công tác vẫn chờ ghép. Kiểm tra mã và đơn vị.');
+
       });
     }
     function note(id){
@@ -134,6 +222,8 @@ window.BoqUI=(()=>{
       try{
         if(!ids.length)return gNotice('Không có đầu việc phù hợp trong phần đang hiển thị.');
         await api.save(KLCT.decide(a,ids,choice));
+        const id=ids[0],issue=flow.all.find(l=>l.id===id)?.error;
+        gNotice(id+' · '+(choice==='take'?'Đã đưa vào KLCT'+(issue?' · '+issue:''):choice==='skip'?'Đã bỏ qua, giữ nguyên số đo':'Đã đưa về chưa xử lý'));
       }catch(err){gNotice(err.message)}
     }
     const gNotice=msg=>api.g.nhac(msg,5000);
@@ -168,9 +258,16 @@ window.BoqUI=(()=>{
     const handle=async e=>{
       const el=e.target.closest('[data-bq]');if(!el)return;
       const {bq:k,v}=el.dataset;
+      if(k==='back')return api.back(v);
+      if(k==='mapped'){
+        const {id,row}=u.lastLinked;
+        state={...clean('linked'),row,target:id,expanded:id};
+        open(view,a,api);return;
+      }
+      if(k==='reset'){state={...clean(u.tab),row:u.row,target:u.target};open(view,a,api);return}
       if(k==='tab'||k==='filter'||k==='group'||k==='scope'){
-        if(k==='tab')u.tab=v;
-        else if(k==='scope')u.tab='scope';
+        if(k==='tab')state=clean(v);
+        else if(k==='scope')state=clean('scope');
         else state={...clean(),[k]:v};
         open(view,a,api);
         if(k==='scope')$('#kb-'+v)?.scrollIntoView({block:'center'});
@@ -197,6 +294,7 @@ window.BoqUI=(()=>{
       if(k==='inputs')inputs();
       if(k==='doc'||k==='kb')choice(k,v);
       if(k==='check')check(v);
+      if(!desktop.matches&&(k==='import'||k==='excel'))$('.bqFiles').open=false;
       if(k==='import')api.importBackup();
       if(k==='price')dialog('Bật kiểm tra giá','<p>Những mục đã có khối lượng nhưng chưa có giá sẽ được đánh dấu thiếu giá.</p>','Bật kiểm tra',()=>save({kiemgia:true}));
       if(k==='excel'){
@@ -235,9 +333,13 @@ window.BoqUI=(()=>{
     sheet('Khai báo',['Thông tin','Giá trị','Tham chiếu'],[55,22,40],[...S.CAUHOI.map(q=>[q.ten,ct.kb[q.k],q.doc]),...S.SOLIEU.map(k=>[k.ten,ct.so[k.k],k.dv])]);
     const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));link.download=p.ten+' - BoQ rà soát.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   }
-  function jump(id,ownerId){
+  function start(ownerId,tab){
     owner=ownerId;
-    state=id?{...clean(),q:id,expanded:id}:{...clean(),tab:'links'};
+    state=clean(tab);
+  }
+  function jump(id,ownerId,row){
+    owner=ownerId;
+    state=id?{...clean(row?'linked':'items'),row,target:id,expanded:id}:{...clean('links'),row};
     location.hash='soat-sot';
   }
   function inline(a,row){
@@ -248,8 +350,8 @@ window.BoqUI=(()=>{
     });
     if(a.outside.some(s=>s.row===row))links.push('<button data-action="boq" data-row="">Ngoài mẫu BoQ</button>');
     if(a.open.some(s=>s.row===row))links.push('<button data-action="boq" data-row="">Chọn mã BoQ</button>');
-    return '<div class="bqInline"><b>BoQ mẫu</b>'+links.join('')+'</div>';
+    return `<div class="bqInline" data-origin="${esc(row.id)}"><b>BoQ mẫu</b>${links.join('')}</div>`;
   }
   function showExtras(id){owner=id;state={...clean(),tab:'extra'}}
-  return {open,banner,jump,inline,showExtras};
+  return {open,banner,start,jump,inline,showExtras};
 })();

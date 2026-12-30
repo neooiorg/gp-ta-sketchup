@@ -207,3 +207,65 @@ test('project name alone creates a project, levels come from the model and survi
     assert.deepEqual(Object.values(docs)[0],{...before,ten:'Demo 2'});
   }finally{await browser.close()}
 });
+
+test('model to BoQ follows the selected source, preserves group totals and separates unlinked tasks',{skip:!chromium||!process.env.GPTA_UI_TEST},async()=>{
+  const browser=await chromium.launch();
+  try{
+    const page=await browser.newPage(),errors=[];
+    page.setDefaultTimeout(5000);
+    page.on('pageerror',e=>errors.push(e.message));
+    const rows=['g','m','x'].map((id,i)=>({
+      id,zone:id==='x'?'m':id,code:'BoQ-E01',kind:'manual',direct:true,
+      ...(id==='x'?{issueKey:'other'}:{boqId:'E01'}),
+      d:{q:i+1},unitCost:1000000,dv:'m³',name:'Cột '+id,phase:'Phần thô'
+    }));
+    const docs={'projects/test':{ten:'Demo',kv:[{id:'g',ten:'Trệt'},{id:'m',ten:'Lầu 1'}],rows}};
+    await page.route('**/api/gpta-projects',route=>{
+      for(const [k,v] of route.request().postDataJSON())docs[k]=v;
+      return route.fulfill({json:docs});
+    });
+    const el=s=>page.locator(s),click=s=>el(s).click();
+    await page.goto(base+'/?project=test#boc-khoi-luong');
+    await click('.bqStrip');
+    await el('.bqItem').first().waitFor();
+    assert.equal(await el('.bqItem').count(),1);
+    assert.match(await el('.bqItem').innerText(),/3 m³/);
+    await click('[data-bq=tab][data-v=items]');
+    assert.equal(await el('.bqItem').count(),265);
+    await click('.bqPath a[href="#boc-khoi-luong"]');
+    await el('#billFloor').selectOption('m');
+    await click('#rm');
+    await click('.bqInline [data-action=boq]');
+    assert.match(await el('.bqContext').innerText(),/2 m³.*3 m³/s);
+    assert.equal(await el('.bqFloor').count(),2);
+    assert.match(await el('.bqFloor[open] summary').innerText(),/Lầu 1.*2 m³/s);
+    assert.match(await el('.bqFocus').innerText(),/Cột m/);
+    await click('[data-bq=take]');
+    await el('.isTaken').waitFor();
+    assert.equal(docs['projects/test'].boq.choices.E01,'take');
+    await click('.bqContext [data-bq=back]');
+    await el('#rm[aria-expanded=true]').waitFor();
+    assert.equal(await el('#billFloor').inputValue(),'m');
+    await click('#rx');
+    await click('.bqInline [data-action=boq]');
+    await click('[data-bq=map]');
+    await el('#projectDialog [name=dest]').selectOption('E01');
+    await click('#projectDialog [type=submit]');
+    await click('[data-bq=mapped]');
+    assert.match(await el('.bqContext').innerText(),/3 m³.*6 m³/s);
+    await click('.bqPath .primary[href="#klct"]');
+    assert.match(await el('button.klRow').innerText(),/6/);
+    await click('#boqTab');
+    await click('[data-bq=skip]');
+    await el('.isSkipped').waitFor();
+    assert.equal(docs['projects/test'].boq.choices.E01,'skip');
+    assert.deepEqual(docs['projects/test'].rows.map(r=>r.d.q),[1,2,3]);
+    await page.setViewportSize({width:390,height:844});
+    await click('.bqTabs [data-bq=tab][data-v=linked]');
+    await click('.bqFilters summary');
+    await el('.bqTools input').fill('E01');
+    assert.equal(await el('.bqItem').count(),1);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+});

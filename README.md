@@ -4,9 +4,11 @@
 
 ## KL Model → BoQ mẫu → KLCT → Báo giá
 
-**KL Model** lưu số đo gốc và giá tham chiếu. Mở dòng để xem công tác tương ứng trong BoQ mẫu. Chọn **Chưa ghép** để xử lý các nguồn chưa rõ loại hoặc quy cách.
+**KL Model** lưu số đo gốc và giá tham chiếu. Chọn **Rà soát** để mở các đầu việc đã ghép của cả công trình. Để kiểm tra một cấu kiện, mở dòng rồi chọn mã BoQ. Bạn sẽ thấy phần đóng góp của dòng đó và tổng nguồn trên tất cả các tầng. Mở từng tầng để đối chiếu hoặc chọn **Về dòng KL Model**.
 
-**BoQ mẫu** giữ 265 mã thuộc 20 nhóm, 35 câu hỏi, 6 số liệu, 17 hồ sơ và 31 tỷ lệ của mẫu Gia Phú. Bắt đầu ở trạng thái **Chưa xử lý**. **Ghi nhận** đưa từng đầu việc vào KLCT. **Bỏ qua** loại mục đó khỏi KLCT và báo giá, vẫn giữ dữ liệu nguồn. Bấm lại **Ghi nhận** để khôi phục. Có thể thao tác hàng loạt theo nhóm trong bộ lọc hiện tại. **Ghi nhận các mục đã ghép** chỉ chọn mã có nguồn chưa được xử lý. Các tỷ lệ soát chéo vẫn dùng khối lượng chưa xử lý, bỏ qua phần đã loại.
+**Đã ghép** hiển thị các đầu việc có nguồn. **Chờ ghép** liệt kê từng công tác cần chọn mã. Một cấu kiện có thể gồm nhiều công tác và nhiều dòng có thể cùng góp vào một mã. Vào **Toàn bộ mẫu** để tìm việc chưa có số đo hoặc **Phát sinh & kiểm tra** để soát chéo, xem phạm vi, hồ sơ và tổng hợp.
+
+**BoQ mẫu** giữ 265 mã thuộc 20 nhóm, 35 câu hỏi, 6 số liệu, 17 hồ sơ và 31 tỷ lệ của mẫu Gia Phú. Bắt đầu ở trạng thái **Chưa xử lý**. **Ghi nhận** đưa từng đầu việc vào KLCT. **Bỏ qua** loại mục đó khỏi KLCT và báo giá, vẫn giữ dữ liệu nguồn. Bấm lại **Ghi nhận** để khôi phục. Có thể thao tác hàng loạt theo nhóm trong bộ lọc hiện tại. Nút ghi nhận hàng loạt chỉ lấy các mục đã ghép, chưa xử lý và trong phạm vi đang hiển thị. Các tỷ lệ soát chéo vẫn dùng khối lượng chưa xử lý, bỏ qua phần đã loại.
 
 **KLCT** hiển thị nguồn, điều chỉnh, khối lượng chốt, đơn giá bán trước VAT và thành tiền. Bấm vào dòng để nhập tổng khối lượng mới hoặc chỉnh đơn giá trực tiếp riêng. Để trống để theo nguồn. Các mục đã ghi nhận sẽ cập nhật khi thay đổi nguồn. KLCT lấy đơn giá trực tiếp bình quân theo khối lượng trước khi áp dụng quy tắc giá. Dòng thiếu khối lượng, thiếu giá hoặc ngoài phạm vi chưa được cộng tiền.
 

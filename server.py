@@ -191,6 +191,8 @@ elif __name__=='__main__':
     class LocalHTTPServer(ThreadingHTTPServer):
         # On Windows SO_REUSEADDR can bind to another live listener.
         allow_reuse_address=False
+        # Chromium can request all the project scripts on a cold start.
+        request_queue_size=64
 
     for port in (8768,8771):
         PORT=port
