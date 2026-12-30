@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
+import {attachReview,rememberReview,discardReview,restore} from './review.js';
 
 const root=document.querySelector('#skp'), $=s=>root.querySelector(s);
 root.innerHTML=`
@@ -37,7 +38,8 @@ const stage=$('.stage'), panel=$('.panel'), pick=$('#fileSKP'), chooser=$('#scen
 const online=!!document.querySelector('meta[name="gp-store"]');
 if(online){
   $('#example').hidden=true;
-  $('.workspace').insertAdjacentHTML('beforebegin','<p class="sm mut">Để nhập SKP, mở Doc-SKP.cmd trên máy Windows có SketchUp và Python 3 rồi cho phép trình duyệt kết nối máy cục bộ. Mô hình được đọc tại máy, chỉ lưu bảng bóc lên web. <a href="/reader.zip">Tải trình đọc SKP</a> · Giải nén trước khi chạy.</p>');
+  panel.querySelector('p').textContent='Tệp .skp tối đa 64 MB';
+  $('.workspace').insertAdjacentHTML('beforebegin','<p class="sm mut">Chọn tệp SKP (tối đa 64 MB) để máy chủ Gia Phú đọc trực tiếp. Máy chủ xóa tệp gốc sau khi đọc. Ai có địa chỉ web đều có thể xem cảnh 3D và sửa bảng bóc đã lưu. Chọn lại tệp gốc để đổi cảnh.</p>');
 }
 const original=panel.innerHTML;
 let renderer,camera,controls,model,selection,source,index=-1,edges=true,busy=null;
@@ -169,7 +171,7 @@ function refreshTags(){
   for(const o of model.children)o.visible=(floors.has(o.userData.floor)||$('#floorPanel').hidden)&&tags.has(o.userData.tag)&&(!o.isLineSegments||edges);
   showPart(null);
 }
-let measured,requested=false,project;
+let measured,requested=false,project,packetForReview;
 function releaseModel(){
   $('#floorPanel').hidden=true;
   $('.floors').replaceChildren();
@@ -184,7 +186,7 @@ window.doiDuAnSKP=pid=>{
   if(project===pid)return;
   project=pid;
   busy?.abort();busy=null;requested=false;
-  measured=source=null;index=-1;
+  measured=source=packetForReview=null;index=-1;
   releaseModel();
   msg('');panel.hidden=false;panel.innerHTML=original;
   $('#filename').textContent='Mô hình SketchUp';
@@ -196,18 +198,26 @@ window.doiDuAnSKP=pid=>{
   $('.tags').replaceChildren();
 };
 async function readScene(file,i,signal){
-  const res=await fetch(online?'http://127.0.0.1:8769/api/skp':file?'/api/skp':'/api/lau-1',{method:'POST',headers:{'X-BKL':'skp','X-Scene':String(i)},body:file||null,signal});
-  if(!res.ok)throw Error([400,404,408,413,422,429].includes(res.status)&&res.headers.get('Content-Type')?.startsWith('text/plain')?await res.text():'Mở ứng dụng bằng start.cmd để xem SKP trên máy.');
+  const res=await fetch(file?'/api/skp':'/api/lau-1',{method:'POST',headers:{'X-BKL':'skp','X-Scene':String(i)},body:file||null,signal});
+  if(!res.ok)throw Error(res.headers.get('Content-Type')?.startsWith('text/plain')?await res.text():online?'Không đọc được tệp SKP trên máy chủ.':'Mở ứng dụng bằng start.cmd để xem SKP trên máy.');
   const data=await res.arrayBuffer(),len=new DataView(data).getUint32(0,true);
   const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,len)));
-  return {data,len,meta};
+  return {data,len,meta,previewId:res.headers.get('X-Model')};
 }
-$('#bocAISu').onclick=()=>window.nhanAISu(measured,source?.name||'Lau-1-AISu.skp',index);
-async function load(file,sceneIndex=-1,auto=false){
+window.discardReviewSKP=discardReview;
+window.reviewSKP=(host,pid,p,row)=>attachReview(host,pid,p,row,readScene,online);
+function takeoff(){
+  const packet=packetForReview,file=source;
+  return window.nhanAISu(measured,file?.name||'Lau-1-AISu.skp',index,
+    (pid,p)=>rememberReview(pid,p,packet,file));
+}
+$('#bocAISu').onclick=takeoff;
+async function load(file,sceneIndex=-1,auto=false,saved=null){
   if(busy)return;
-  if(file&&(!/\.skp$/i.test(file.name)||!file.size||file.size>200000000))return msg('Chọn một tệp .skp có dữ liệu, tối đa 200 MB.');
+  if(online&&file?.size>64000000)return msg('Bản web nhận tệp SKP tối đa 64 MB.');
+  if(file&&(!/\.skp$/i.test(file.name)||!file.size||file.size>200000000))return msg('Chọn một tệp .skp có dữ liệu, tối đa '+(online?64:200)+' MB.');
   if(location.protocol==='file:')return msg('Mở start.cmd trong thư mục ứng dụng để đọc tệp SKP.');
-  const name=file?.name||'Lau-1-AISu.skp';
+  const name=saved?.p.file||file?.name||'Lau-1-AISu.skp';
   const job=busy=new AbortController();
   msg('');$('#bocAISu').hidden=true;
   window.boAISu?.();panel.hidden=false;
@@ -215,9 +225,11 @@ async function load(file,sceneIndex=-1,auto=false){
   panel.querySelector('p').textContent=name;
   chooser.disabled=$('#choose').disabled=$('#example').disabled=true;
   try{
-    let packet=await readScene(file,sceneIndex,job.signal);
+    let packet=saved?await restore(saved.pid,saved.p,true,job.signal):await readScene(file,online&&auto?-2:sceneIndex,job.signal);
     if(busy!==job)return;
-    if(auto&&sceneIndex===-1){
+    if(!packet)throw Error('Chưa tải được cảnh đã lưu. Chọn lại tệp SKP để mở.');
+    if(online&&auto)sceneIndex=packet.meta.selected;
+    if(!online&&auto&&sceneIndex===-1){
       // The saved view may be a 2D plan with door heads and stairs hidden.
       const full=packet.meta.scenes.findIndex(s=>/^\s*0?2\W*mo\s+hinh\s+3d\s*$/i.test(s.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
       if(full>=0){
@@ -230,7 +242,7 @@ async function load(file,sceneIndex=-1,auto=false){
     const {meta}=packet;
     releaseModel();
     source=file;index=sceneIndex;
-    measured=meta;
+    measured=meta;packetForReview=packet;
     $('#filename').textContent=name;
     const count=new Set(meta.parts.map(p=>p[4])).size;
     $('#info').textContent=format(count)+' đối tượng · '+meta.scenes.length+' cảnh đã lưu';
@@ -259,7 +271,7 @@ async function load(file,sceneIndex=-1,auto=false){
     }
     if(!Object.keys(meta.bim||{}).length)msg('Cảnh này thiếu thuộc tính AISu. Chọn cảnh 3D có cấu kiện AISu hoặc nhập JSON, IFC để bóc khối lượng.');
     else if(auto){
-      try{await window.nhanAISu(meta,name,index,{auto:true})}
+      try{await takeoff()}
       catch(err){
         if(busy===job)msg('Đã đọc mô hình nhưng chưa ghi được khối lượng. Hãy thử lại bằng nút Bóc từ AISu.');
         console.warn(err);
@@ -267,7 +279,7 @@ async function load(file,sceneIndex=-1,auto=false){
     }
   }catch(err){
     if(busy!==job)return;
-    msg(err instanceof TypeError?(online?'Hãy mở Doc-SKP.cmd và cho phép kết nối mạng cục bộ, sau đó chọn lại tệp.':'Không kết nối được trình đọc. Hãy chạy lại start.cmd.'):err.message);
+    msg(err instanceof TypeError?(online?'Không kết nối được máy chủ đọc SKP. Vui lòng thử lại.':'Không kết nối được trình đọc. Hãy chạy lại start.cmd.'):err.message);
     console.warn(err);
   }finally{
     if(busy!==job)return;
@@ -279,8 +291,8 @@ async function load(file,sceneIndex=-1,auto=false){
         panel.querySelector('p').textContent='Bật WebGL 2 để xem mô hình. Vẫn có thể bóc dữ liệu AISu.';
       }
     }
-    $('#bocAISu').hidden=!Object.keys(measured?.bim||{}).length;
-    chooser.disabled=!measured||chooser.options.length<=1;chooser.value=String(index);
+    $('#bocAISu').hidden=(online&&!source)||!Object.keys(measured?.bim||{}).length;
+    chooser.disabled=(online&&!source)||!measured||chooser.options.length<=1;chooser.value=String(index);
     $('#choose').disabled=$('#example').disabled=false;
   }
 }
@@ -304,5 +316,12 @@ for(const evt of ['dragover','dragleave','drop'])root.addEventListener(evt,e=>{
 window.hienLauAISu=i=>{
   if(!online&&!requested&&!busy&&!measured){requested=true;load(null,i??1)}
 };
-if(new URLSearchParams(location.search).has('lau1'))window.hienLauAISu(1);
+window.moCanhDaLuu=()=>{
+  const saved=window.duAnSKP?.();
+  if(!online||!saved?.p?.previewId||busy||measured)return;
+  window.doiDuAnSKP(saved.pid);
+  load(null,saved.p.scene,false,saved);
+};
+if(online&&!root.hidden)window.moCanhDaLuu();
+else if(new URLSearchParams(location.search).has('lau1'))window.hienLauAISu(1);
 else if(!root.hidden&&window.canhDuAnAISu?.()!=null)window.hienLauAISu(window.canhDuAnAISu());

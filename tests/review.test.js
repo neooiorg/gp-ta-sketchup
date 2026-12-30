@@ -1,0 +1,98 @@
+// Optional UI test: start the local server, install Playwright + Chromium and run
+// $env:GPTA_UI_TEST="1"; node --test tests/review.test.js. The project store and the reader are mocked.
+const {test}=require('node:test'),assert=require('node:assert/strict');
+let chromium;
+try{({chromium}=require('playwright'))}catch{}
+function packet(){
+  const levels=[{name:'Trệt',id:'L2',z:0}],parts=[],bim={},vertices=[];
+  for(const [id,y] of [['11',0],['22',5]]){
+    parts.push(['B'+id,'Dầm',6,[128,128,128,255],id]);
+    bim[id]={type:'beam',level_id:'L2',b:200,h:350,length:3900};
+    vertices.push(0,y,0, 3.9,y,0, 0,y+.2,0, 3.9,y+.2,0, 0,y+.2,0, 3.9,y,0);
+  }
+  const json=Buffer.from(JSON.stringify({levels,parts,bim,scenes:[],selected:-1}));
+  const len=Math.ceil(json.length/4)*4,header=Buffer.alloc(4+len,32);
+  header.writeUInt32LE(len);json.copy(header,4);
+  return Buffer.concat([header,Buffer.from(new Float32Array(vertices).buffer)]);
+}
+test('review a grouped SketchUp row, cancel, restore and approve it',{skip:!chromium||!process.env.GPTA_UI_TEST},async()=>{
+  const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+  try{
+    const page=await browser.newPage(),errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    const docs={'projects/test':{ten:'Kiểm tra',kv:[{id:'g',ten:'Trệt'}],rows:[]}};
+    await page.route('**/api/gpta-projects',route=>{
+      for(const [k,v] of route.request().postDataJSON())docs[k]=v;
+      return route.fulfill({json:docs});
+    });
+    await page.route('**/api/skp',route=>route.fulfill({body:packet()}));
+    await page.goto('http://127.0.0.1:8768/?project=test#mo-hinh');
+    await page.locator('#fileSKP').setInputFiles({name:'test.skp',mimeType:'application/octet-stream',buffer:Buffer.from('test')});
+    const btn=page.locator('.locateRow'),pins=page.locator('.rvPin');
+    await btn.click();
+    await pins.first().waitFor();
+    assert.deepEqual(await pins.allTextContents(),['B11','B22']);
+    await pins.last().click();
+    assert.match(await page.locator('.rvInfo').innerText(),/ID 22/);
+    await page.locator('[data-angle=iso]').click();
+    await page.locator('[data-mode=solo]').click();
+    await page.keyboard.press('Escape');
+    assert.equal(docs['projects/test'].rows[0].pending,true);
+    await page.reload();await btn.click();await pins.first().waitFor();
+    await page.locator('[name=accept]').check();
+    await page.locator('#projectDialog [type=submit]').click();
+    await page.locator('#projectDialog').waitFor({state:'hidden'});
+    assert.equal(docs['projects/test'].rows[0].pending,false);
+    assert.deepEqual(docs['projects/test'].rows[0].ids,['11','22']);
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+});
+
+test('web saves a scene and a fresh browser opens it for 3D and review without the file',{skip:!chromium||!process.env.GPTA_UI_TEST},async()=>{
+  const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+  const docs={'projects/test':{ten:'Demo',kv:[{id:'g',ten:'Trệt'}],rows:[]}};
+  const id='12345678-1234-4234-8234-123456789012';
+  const errors=[];
+  let reads=0,uploads=0;
+  async function open(){
+    const page=await browser.newPage();
+    page.setDefaultTimeout(6000);
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',async route=>{
+      const r=route.request();
+      if(r.resourceType()!=='document')return route.fallback();
+      const response=await route.fetch();
+      await route.fulfill({response,body:(await response.text()).replace('<head>','<head><meta name="gp-store" content="postgresql">')});
+    });
+    await page.route('**/api/gpta-projects',route=>{
+      for(const [k,v] of route.request().postDataJSON().changes)docs[k]=v;
+      return route.fulfill({json:{data:docs,versions:{}}});
+    });
+    await page.route('**/api/skp',route=>{
+      uploads++;
+      return route.fulfill({body:packet(),headers:{'X-Model':id}});
+    });
+    await page.route('**/api/models/'+id,route=>{
+      reads++;
+      return route.fulfill({body:packet()});
+    });
+    await page.goto('http://127.0.0.1:8768/?project=test#mo-hinh');
+    return page;
+  }
+  try{
+    const first=await open();
+    await first.locator('#fileSKP').setInputFiles({name:'test.skp',mimeType:'application/octet-stream',buffer:Buffer.from('test')});
+    await first.locator('.locateRow').waitFor();
+    assert.equal(docs['projects/test'].previewId,id);
+    await first.close();
+    const next=await open();
+    await next.locator('#skp .tags input').first().waitFor({state:'attached'});
+    assert.equal(await next.locator('#filename').innerText(),'test.skp');
+    await next.evaluate(()=>location.hash='boc-khoi-luong');
+    await next.locator('.locateRow').click();
+    await next.locator('.rvPin').first().waitFor();
+    assert.equal(reads,1);
+    assert.equal(uploads,1);
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+});

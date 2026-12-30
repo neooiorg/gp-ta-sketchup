@@ -4,7 +4,7 @@
 
 ## Chạy trên Windows
 
-Cần Python 3 bản 64 bit và Python Launcher (`py`). Để đọc tệp SKP, máy cần cài SketchUp có `SketchUpAPI.dll` trong thư mục cài đặt mặc định. Môi trường đã dùng là Python 3.13 và SketchUp 2027.
+Dùng Python 3.13 bản 64 bit và Python Launcher (`py`). Khi có SketchUp, bản local ưu tiên SketchUpAPI.dll. Nếu không có, app dùng trình đọc SKP độc lập như bản web.
 
 Mở PowerShell trong thư mục dự án và chạy
 
@@ -21,14 +21,24 @@ Compose chạy dịch vụ web cổng 8000 và PostgreSQL 17 qua Unix socket ri�
 
 Bất kỳ ai truy cập được trang đều có thể xem, sửa và xóa dữ liệu chung. Chỉ nhập dữ liệu được phép công khai. Mọi thay đổi công trình, giá và định mức ghi vào documents. Bảng history giữ tối đa 30 phiên bản trước cho mỗi đường dẫn. Khi có xung đột, tải lại trang trước khi cập nhật. Cơ sở dữ liệu web độc lập với SQLite cục bộ.
 
-Để đọc SKP, tải /reader.zip từ trang Mô hình 3D, giải nén trên máy Windows có SketchUp và Python 3, chạy Doc-SKP.cmd và cho phép trình duyệt kết nối cục bộ. Trình đọc chỉ lắng nghe tại 127.0.0.1 cổng 8769, chỉ nhận yêu cầu đọc tệp từ tên miền đã cấu hình. Giữ cửa sổ này mở khi nhập SKP. Tệp gốc và hình học 3D nằm trên máy người dùng. Mở lại tệp khi cần xem 3D ở phiên mới.
+Chọn tệp SKP đời mới dạng ZIP (tối đa 64 MB) ở **Mô hình 3D**. Web gửi tệp tới dịch vụ reader trên mạng nội bộ Compose, chỉ xử lý một mô hình mỗi lần. Trình đọc dùng [skppy 0.10.0](https://pypi.org/project/skppy/0.10.0/) và mapbox-earcut. Tệp gốc nằm trong thư mục tạm và bị xóa sau khi đọc. Cảnh đã bóc được nén trong bảng model_scenes (tổng tối đa 2 GB). Cảnh chưa gắn với công trình sau 2 giờ được dọn ở lần nhập tiếp theo. Ai có địa chỉ web đều có thể xem cảnh đã gắn với công trình. Chọn lại tệp để đổi cảnh. Các dự án cũ chưa có cảnh lưu cần nhập lại để dùng trên nhiều máy.
+
+Nên kiểm tra lại mô hình có đối tượng ẩn, thư mục thẻ, mặt cắt, vật liệu có họa tiết hoặc nhóm lồng nhau. Bộ đọc độc lập chưa hỗ trợ đầy đủ mọi phiên bản, cách hiển thị và thuộc tính của SketchUp. Chỉ tự bóc những cấu kiện có dữ liệu AISu phù hợp.
 
 ## Dùng lần đầu
 
 1. Tạo công trình. Có thể để khu vực mặc định khi nhập mô hình AISu nhiều tầng.
-2. Vào **Mô hình 3D** và chọn tệp SKP, tối đa 200 MB. Bóc tự động cần các thuộc tính AISu mà trình đọc hỗ trợ. Nút **Mở lầu 1 AISu** chỉ hoạt động khi có tệp riêng `Lau-1-AISu.skp` trong thư mục cha của repo.
+2. Vào **Mô hình 3D** và chọn tệp SKP, tối đa 200 MB ở bản local hoặc 64 MB trên web. Bóc tự động cần các thuộc tính AISu mà trình đọc hỗ trợ. Nút **Mở lầu 1 AISu** chỉ hoạt động khi có tệp riêng `Lau-1-AISu.skp` trong thư mục cha của repo.
 3. Kiểm tra các dòng ở **Bóc khối lượng**, đặc biệt là tầng, quy cách, kích thước, ô mở và mẫu cần xác nhận. App tự thêm tầng có cấu kiện theo nhãn AISu. Các cửa thiếu nhãn được xếp theo cao độ nếu có. Kiểm tra các dòng ghi “Tầng theo cao độ” và “Tầng dự phòng”. Chọn tầng và giai đoạn để lọc số tiền và xuất Excel. Bộ lọc hiển thị 3D độc lập với bảng bóc.
 4. Mở một dòng để xem công thức và nguồn lực thiếu giá. Tổng tạm tính loại trừ các dòng thiếu giá hoặc chưa xác nhận mẫu. Xem thêm [hướng dẫn sử dụng](HUONG-DAN.txt).
+
+## Xem vị trí khi xác nhận mẫu SKP
+
+Trong **Bóc khối lượng**, chọn **Xem vị trí** ở dòng đang chờ xác nhận. Với dòng đã duyệt, mở chi tiết rồi chọn **Xem vị trí và sửa**. Màu cam đánh dấu các đối tượng gốc trong cảnh đã bóc. Bấm nhãn hoặc dùng mũi tên để xem từng đối tượng. Thay đổi và xác nhận áp dụng cho cả dòng. Các số kích thước bao X, Y, Z theo trục mô hình có thể khác kích thước tiết diện khi cấu kiện đặt xiên.
+
+Chọn **Mặt bằng** hoặc **3D** rồi dùng **Toàn tầng**, **Phóng gần** hoặc **Tách riêng**. Máy thiếu WebGL 2 vẫn xem được mặt bằng. Đây là hình chiếu từ SketchUp. Các dòng thủ công, IFC và JSON chưa có khung đối chiếu này.
+
+App giữ dữ liệu hình học của cảnh trong bộ nhớ trình duyệt (IndexedDB) khi có đủ dung lượng. Với tệp mới do người dùng chọn, app lưu mã SHA-256 của tệp trong công trình để đối chiếu khi mở lại. Nếu chưa có cảnh lưu trên web và không có bộ nhớ đệm, chọn lại đúng tệp SKP ngay trong hộp thoại. Việc này không thay bảng bóc. Bản local cũng có thể dùng dữ liệu đọc sẵn của dự án cũ ở `du-lieu/previews/<UUID>.bin` do `skp_reader.py` xuất từ đúng cảnh. Với các dự án cũ chưa lưu mã tệp, ứng dụng kiểm tra mã đối tượng, loại và thông số gốc.
 
 ## Dữ liệu
 

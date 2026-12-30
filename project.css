@@ -53,3 +53,52 @@ header#top{position:relative}
 .filters b{font-size:16px}
 .gpCalc{display:grid;gap:16px;padding:18px}
 @media(max-width:760px){#projectView .filters{grid-template-columns:1fr 1fr}.filters b{font-size:14px}}
+
+/* Locate the original SketchUp objects alongside the measurement being approved. */
+#projectDialog.reviewDialog{width:min(1180px,96vw);max-height:94dvh;border-color:var(--line);padding:22px}
+.reviewDialog form{grid-template-columns:minmax(0,1.45fr) minmax(340px,1fr);gap:18px 24px;align-items:start}
+.reviewDialog h2{grid-column:1/-1;font-size:21px;font-weight:600}
+.reviewFields,.reviewPane,.rvReady,.rvEmpty{display:grid;gap:12px}
+.reviewFields .dims{gap:9px 14px}
+.reviewFields :is(select,input){min-height:38px;font-size:15px}
+.reviewFields label:has([name=accept]){color:var(--ink);background:var(--bg);padding:9px 12px;border-radius:5px}
+.reviewFields label>span{display:flex;align-items:center;gap:10px;font-size:15px}
+.reviewFields [name=accept]{min-height:20px;margin:0;flex:none}
+.reviewPane{background:var(--bg);padding:15px;border:1px solid var(--line);border-radius:7px;position:sticky;top:0}
+.rvHead,.rvLegend,.rvTools,.rvTools>div,.rvPager{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
+.rvHead strong,.rvInfo,.rvEmpty{overflow-wrap:anywhere}
+.rvHead span,.rvLegend small,.rvInfo{color:var(--mut);font-size:13px}
+.rvLegend span{font-size:13px;font-weight:600;display:flex;gap:7px;align-items:center}
+.rvLegend span:before{content:"";display:inline-block;width:11px;height:11px;background:#ff671a;border-radius:3px}
+.rvStage{height:clamp(255px,40vh,480px);background:#f3f6f8;border-radius:5px;overflow:hidden;position:relative}
+.rvStage canvas{position:absolute;width:100%;height:100%;inset:0;cursor:grab;touch-action:none}
+.rvStage canvas:active{cursor:grabbing}
+.reviewPane button,.rvPager select{font-size:13px;min-height:34px;padding:6px 10px;border-color:var(--line)}
+.rvTools button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.reviewPane button:hover{border-color:var(--acct)}
+.rvPager{flex-wrap:nowrap}
+.rvPager button{font-size:24px;width:38px;line-height:1;padding:4px;flex:none}
+.rvPager select{background:var(--sheet);text-overflow:ellipsis}
+.rvEmpty{min-height:245px;justify-items:center;align-content:center;padding:22px;text-align:center;color:var(--mut);font-size:14px}
+.rvEmpty button{color:var(--ink)}
+@media(max-width:900px){
+ #projectDialog.reviewDialog{padding:14px}
+ .reviewDialog form{grid-template-columns:1fr}
+ .reviewPane{position:static;padding:10px}
+ .rvStage{height:clamp(210px,34vh,350px)}
+ .rvTools button{font-size:12px;padding:5px 8px}
+ .rvTools>div{gap:4px}
+ .reviewFields .dau{position:sticky;bottom:-14px;background:var(--sheet);padding:10px 0}
+}
+
+.reviewPane .rvPin{position:absolute;transform:translate(-50%,-50%);color:white;background:#783009;min-height:22px;border:0;font-size:12px;font-weight:600;line-height:1;padding:5px 8px;box-shadow:0 1px 3px #0002}
+.rvPin:after{content:'';position:absolute;top:100%;height:24px;width:1px;background:#9a4116;left:50%;pointer-events:none}
+.rvPin.rvBelow:after{top:auto;bottom:100%}
+.rvPin:hover{background:#bd4608}
+.pendingEntry{position:relative}
+#projectView .pendingEntry .locateRow{position:absolute;right:50px;top:50%;transform:translateY(-50%);border-color:var(--acct);color:var(--acct);background:var(--sheet)}
+#projectView .pendingEntry .locateRow:hover{color:var(--bg);background:var(--ink);border-color:var(--ink)}
+@media(max-width:850px){
+ #projectView .pendingEntry .locateRow{top:auto;bottom:10px;right:12px;transform:none}
+ .pendingEntry .billLine b{min-height:28px}
+}

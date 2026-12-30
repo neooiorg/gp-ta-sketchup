@@ -1,5 +1,7 @@
 *
 !cloud.py
+!portable_reader.py
+!reader_service.py
 !server.py
 !skp_reader.py
 !requirements.txt

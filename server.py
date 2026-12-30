@@ -78,6 +78,17 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200,p,mime or 'application/octet-stream')
 
     def do_POST(self):
+        # Optional offline geometry for legacy projects. Never resolve a client-supplied SKP path.
+        if self.path=='/api/project-preview':
+            if (self.headers.get('Host')!=f'{HOST}:{PORT}' or self.headers.get('Origin')!=ORIGIN
+                or self.headers.get('X-BKL')!='preview'):
+                return self.reply(403,'Origin')
+            key=self.headers.get('X-Project','')
+            if not re.fullmatch(r'[0-9a-f-]{36}',key): return self.reply(400,'Project')
+            saved=documents([]).get('projects/'+key)
+            path=ROOT/'du-lieu'/'previews'/(key+'.bin')
+            if not saved or saved.get('modelHash') or not path.is_file(): return self.reply(404,'Preview')
+            return self.reply(200,path,'application/octet-stream')
         if self.path=='/api/gpta-projects':
             if self.headers.get('Host')!=f'{HOST}:{PORT}' or self.headers.get('Origin')!=ORIGIN or self.headers.get('X-BKL')!='documents':
                 return self.reply(403,'Origin')
@@ -116,7 +127,9 @@ class Handler(BaseHTTPRequestHandler):
                     if b'SketchUp' not in f.read(100).replace(b'\0',b''):
                         return self.reply(400,'Nội dung tệp không phải mô hình SketchUp.')
                 py=str(Path(sys.executable).with_name('python.exe'))
-                proc=subprocess.run([py,'-I',str(ROOT/'skp_reader.py'),str(inp),str(out),str(scene)],
+                sdk=any((Path(os.environ['ProgramFiles'])/'SketchUp').glob('SketchUp 20*/SketchUp/SketchUpAPI.dll'))
+                args=['skp_reader.py',str(inp),str(out),str(scene)] if sdk else ['portable_reader.py',str(inp),str(scene),str(out)]
+                proc=subprocess.run([py,'-I',str(ROOT/args[0]),*args[1:]],
                     cwd=tmp,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=150,creationflags=subprocess.CREATE_NO_WINDOW)
                 if proc.returncode or not out.exists():
                     msg='Không đọc được mô hình. Kiểm tra tệp SKP và phiên bản SketchUp.'

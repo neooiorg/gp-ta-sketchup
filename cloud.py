@@ -1,4 +1,7 @@
-"""Shared production store. The SketchUp reader runs on the user's PC."""
+"""Shared store and gateway to the isolated SKP reader."""
+import gzip
+import http.client
+import uuid
 import base64
 import hashlib
 import io
@@ -7,7 +10,7 @@ import re
 import zipfile
 from pathlib import Path
 
-from flask import Flask, abort, request, send_file
+from flask import Flask, Response, abort, request, send_file
 import psycopg
 from psycopg.types.json import Jsonb
 
@@ -33,6 +36,9 @@ def initialize():
         db.execute("""CREATE TABLE IF NOT EXISTS documents (
             path text PRIMARY KEY, revision bigint NOT NULL, body jsonb,
             saved timestamptz NOT NULL DEFAULT now())""")
+        db.execute("""CREATE TABLE IF NOT EXISTS model_scenes (
+            id uuid PRIMARY KEY, packet bytea NOT NULL,
+            created timestamptz NOT NULL DEFAULT now())""")
         db.execute("""CREATE TABLE IF NOT EXISTS history (
             path text NOT NULL, revision bigint NOT NULL, body jsonb,
             saved timestamptz NOT NULL, PRIMARY KEY(path,revision))""")
@@ -46,7 +52,7 @@ def headers(response):
     response.headers['Content-Security-Policy'] = (
         "default-src 'self'; script-src 'self' " + inline +
         "; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; "
-        "connect-src 'self' http://127.0.0.1:8769; object-src 'none'; "
+        "connect-src 'self'; object-src 'none'; "
         "base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
     return response
 
@@ -55,7 +61,63 @@ def headers(response):
 def health():
     with connect() as db:
         db.execute('SELECT revision FROM documents LIMIT 1')
-    return {'ok': True, 'database': 'postgresql'}
+    return {'ok': True, 'database': 'postgresql', 'skp': 'server'}
+
+
+def error(message, status):
+    return Response(message, status=status, mimetype='text/plain')
+
+
+@app.post('/api/skp')
+def upload():
+    if request.headers.get('Origin') != ORIGIN or request.headers.get('X-BKL') != 'skp':
+        abort(403)
+    scene = request.headers.get('X-Scene', '-2')
+    if not re.fullmatch(r'-[12]|[0-9]{1,5}', scene):
+        abort(400)
+    request.max_content_length = 64_000_000
+    size = request.content_length
+    if not size or size > request.max_content_length:
+        return error('Chọn tệp SKP có dữ liệu, tối đa 64 MB.', 413)
+    conn = http.client.HTTPConnection('reader', 8010, timeout=90)
+    try:
+        conn.request('POST', '/read', body=request.stream,
+                     headers={'Content-Length': str(size), 'X-Scene': scene})
+        response = conn.getresponse()
+        if response.status != 200:
+            if response.status in (400, 408, 413, 422, 429):
+                return error(response.read(1024), response.status)
+            return error('Máy đọc SKP đang khởi động. Hãy thử lại.', 503)
+        if not response.length or response.length > 96 << 20:
+            return error('Mô hình quá lớn.', 413)
+        packet = gzip.compress(response.read(), compresslevel=2)
+    except (OSError, http.client.HTTPException):
+        return error('Không kết nối được máy đọc SKP. Hãy thử lại.', 503)
+    finally:
+        conn.close()
+    ident = uuid.uuid4()
+    with connect() as db:
+        db.execute('LOCK TABLE model_scenes IN SHARE ROW EXCLUSIVE MODE')
+        db.execute("""DELETE FROM model_scenes s WHERE created < now()-interval '2 hours'
+                   AND NOT EXISTS (SELECT 1 FROM documents d
+                   WHERE d.path LIKE 'projects/%' AND d.body->>'previewId'=s.id::text)""")
+        used = db.execute('SELECT coalesce(sum(octet_length(packet)),0) FROM model_scenes').fetchone()[0]
+        if used + len(packet) > 2_000_000_000:
+            return error('Kho mô hình đã đầy. Liên hệ quản trị viên.', 507)
+        db.execute('INSERT INTO model_scenes(id,packet) VALUES (%s,%s)', (ident, packet))
+    return Response(packet, mimetype='application/octet-stream',
+                    headers={'Content-Encoding': 'gzip', 'X-Model': str(ident)})
+
+
+@app.get('/api/models/<uuid:ident>')
+def model(ident):
+    with connect() as db:
+        row = db.execute("""SELECT packet FROM model_scenes s WHERE id=%s AND EXISTS
+                         (SELECT 1 FROM documents d WHERE d.path LIKE 'projects/%%'
+                          AND d.body->>'previewId'=s.id::text)""", (ident,)).fetchone()
+    if not row:
+        abort(404)
+    return Response(row[0], mimetype='application/octet-stream', headers={'Content-Encoding': 'gzip'})
 
 
 def validate(path, body):
@@ -113,6 +175,11 @@ def documents():
             db.execute('LOCK TABLE documents IN SHARE ROW EXCLUSIVE MODE')
             saved = {}
             for path,body in updates.items():
+                if path.startswith('projects/') and body and body.get('previewId') is not None:
+                    ident = uuid.UUID(str(body['previewId']))
+                    if str(ident) != body['previewId'] or not db.execute(
+                            'SELECT 1 FROM model_scenes WHERE id=%s FOR SHARE', (ident,)).fetchone():
+                        abort(400)
                 old = db.execute('SELECT revision FROM documents WHERE path=%s',(path,)).fetchone()
                 rev = old[0] if old else 0
                 if versions.get(path,0) != rev:
@@ -136,7 +203,7 @@ def documents():
 def reader():
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer,'w',zipfile.ZIP_DEFLATED) as z:
-        for name in ['server.py','skp_reader.py','requirements.txt','Doc-SKP.cmd']:
+        for name in ['server.py','skp_reader.py','portable_reader.py','requirements.txt','Doc-SKP.cmd']:
             z.write(ROOT/name, name)
     buffer.seek(0)
     return send_file(buffer,download_name='GP-TA-Doc-SKP.zip',as_attachment=True)
