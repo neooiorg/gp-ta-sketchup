@@ -107,18 +107,28 @@ def value(d,key,limit=240):
     finally: su.SUTypedValueRelease(addr(v))
 
 def bim(obj):
+    result={}
     for d in items(obj,'AttributeDictionaries','SUEntity'):
-        if name(su.SUAttributeDictionaryGetName,d)!='AISuBuild':continue
-        result={}
-        for k in 'type level_id level base_z top_z h width height length thickness b d area rc_vol steps riser tread cg_w_phubi cg_h_phubi cnk_w_phubi cnk_h_phubi cnk_nhom'.split():
+        group=name(su.SUAttributeDictionaryGetName,d)
+        if group=='AISu_Lam':
+            for k in ('count','total_mm'):
+                v=value(d,k)
+                if isinstance(v,(int,float)):result['lam_'+k]=v
+        if group=='AISu_Ngoi':
+            try:
+                stats=json.loads(value(d,'stats_json',1_000_000))
+                for k in ('buy','cut','reused'):
+                    if type(stats.get(k)) is int:result['tile_'+k]=stats[k]
+            except (ValueError,TypeError,AttributeError):pass
+        if group!='AISuBuild':continue
+        for k in 'type level_id level base_z top_z h width height length thickness b d area rc_vol steps riser tread cg_w_phubi cg_h_phubi cnk_w_phubi cnk_h_phubi cnk_nhom stair_type vat_lieu_ten'.split():
             v=value(d,k)
             if v is not None: result[k]=v
         params=value(d,'cg_params_json')
         if params:
             try:result['preset']=json.loads(params).get('preset_id')
             except (ValueError,AttributeError):pass
-        return result
-    return {}
+    return result
 
 def layout(model):
     if not hasattr(su,'SUModelGetNumAttributeDictionaries'): return []

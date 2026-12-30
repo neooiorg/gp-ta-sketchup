@@ -101,20 +101,33 @@ def layout(raw):
 
 
 def bim(dicts):
+    info = {}
     for d in dicts:
+        if d.name == 'AISu_Lam':
+            for a in d.entries:
+                if a.key in ('count', 'total_mm') and a.value_type in (0, 1):
+                    info['lam_'+a.key] = a.int_value if not a.value_type else a.float_value
+        if d.name == 'AISu_Ngoi':
+            for a in d.entries:
+                if a.key == 'stats_json':
+                    try:
+                        stats = json.loads(a.string_value)
+                        for k in ('buy', 'cut', 'reused'):
+                            if type(stats.get(k)) is int:
+                                info['tile_'+k] = stats[k]
+                    except (ValueError, AttributeError):
+                        pass
         if d.name != 'AISuBuild':
             continue
-        info = {}
         for a in d.entries:
-            if a.key in KEYS and a.value_type in range(4):
+            if a.key in KEYS | {'stair_type', 'vat_lieu_ten'} and a.value_type in range(4):
                 info[a.key] = (a.int_value, a.float_value, a.bool_value, a.string_value)[a.value_type]
             if a.key == 'cg_params_json':
                 try:
                     info['preset'] = json.loads(a.string_value).get('preset_id')
                 except (ValueError, AttributeError):
                     pass
-        return info
-    return {}
+    return info
 
 
 def xyz(v):

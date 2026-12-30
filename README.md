@@ -40,6 +40,14 @@ Chọn **Mặt bằng** hoặc **3D** rồi dùng **Toàn tầng**, **Phóng g�
 
 App giữ dữ liệu hình học của cảnh trong bộ nhớ trình duyệt (IndexedDB) khi có đủ dung lượng. Với tệp mới do người dùng chọn, app lưu mã SHA-256 của tệp trong công trình để đối chiếu khi mở lại. Nếu chưa có cảnh lưu trên web và không có bộ nhớ đệm, chọn lại đúng tệp SKP ngay trong hộp thoại. Việc này không thay bảng bóc. Bản local cũng có thể dùng dữ liệu đọc sẵn của dự án cũ ở `du-lieu/previews/<UUID>.bin` do `skp_reader.py` xuất từ đúng cảnh. Với các dự án cũ chưa lưu mã tệp, ứng dụng kiểm tra mã đối tượng, loại và thông số gốc.
 
+## Xử lý đối tượng chưa có trong bảng bóc
+
+Trong **Bóc khối lượng**, mở bảng **Đối tượng cần xử lý**. Lọc theo trạng thái hoặc tầng. Với dự án cũ chỉ còn tên cảnh báo, dùng **Ghép tệp SKP** và chọn đúng tệp gốc. Ứng dụng đối chiếu mã đối tượng và số đo gốc trước khi liên kết. Bản web chia sẻ cảnh đã ghép với người có địa chỉ web.
+
+Chọn **Xem 3D** để kiểm tra vị trí và số đo. Diện tích mái theo mặt dốc, chiều dài lam theo mét và số viên ngói cần mua là các đại lượng khác nhau. Đổi đơn vị sẽ xóa số đo đang nhập để tránh lấy nhầm mét dài làm mét vuông. Thể tích ramp từ hình học chỉ là gợi ý đối với khối kín. Kiểm tra phần bê tông thực tế và loại trừ phần hoàn thiện. Tránh tính tiền ngói hai lần khi dùng giá lợp mái trọn gói.
+
+Chọn mẫu GP–TA phù hợp hoặc nhập đơn giá trực tiếp riêng cho dòng. Giá riêng vẫn áp dụng các khoản cộng theo cấu hình công trình và không tự tạo hao phí định mức. Có thể xác nhận số đo và để trống giá. Dòng thiếu giá chưa cộng vào tổng. Xem lại ở **Đã xử lý** hoặc mở dòng tương ứng trong bảng bóc. Xóa dòng đã ghi sẽ đưa đối tượng về danh sách cần xử lý.
+
 ## Dữ liệu
 
 - `master/` chứa thư viện gốc, định mức, công thức và giá GP–TA. Các đơn giá có thể là giá tham khảo.

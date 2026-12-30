@@ -25,7 +25,7 @@ html{scroll-padding-top:132px}
 .zone>.dau{padding:15px 18px}
 .zone .billLine,.zone button.billLine{display:grid;grid-template-columns:2fr 1fr 1.3fr 1fr 20px;gap:12px;text-align:right;align-items:center;white-space:normal;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 18px;overflow-wrap:anywhere}
 .billLine span:first-child{text-align:left}
-.billLine:hover,.billLine[aria-expanded=true]{background:var(--panel)}
+.billLine:hover,.billLine[aria-expanded=true]{background:var(--bg)}
 .billLine[aria-expanded=true] strong,.billLine span:last-child{color:var(--acct)}
 .breakdown{display:grid;gap:12px;border-left:3px solid var(--acc);padding:18px 24px;background:var(--bg)}
 .breakdown p{max-width:none}
@@ -101,4 +101,58 @@ header#top{position:relative}
 @media(max-width:850px){
  #projectView .pendingEntry .locateRow{top:auto;bottom:10px;right:12px;transform:none}
  .pendingEntry .billLine b{min-height:28px}
+}
+
+/* Model exceptions use their original object IDs, independently of priced rows. */
+#issuePanel{display:block;background:var(--sheet);border:1px solid var(--line);border-radius:7px;overflow:hidden;scroll-margin-top:12px}
+#issuePanel>.dau{padding:18px 20px 12px}
+#issuePanel h2{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+#issuePanel h2 span{border-radius:5px;color:var(--acct);background:color-mix(in srgb,var(--acc) 12%,transparent);font-size:15px;font-weight:600;padding:4px 8px}
+#issuePanel .linkHint{margin:0 20px 12px;padding:10px 14px;max-width:none;background:var(--bg);border-radius:4px;color:var(--mut);font-size:14px;overflow-wrap:anywhere}
+#issuePanel .linkHint b{color:var(--ink);font-weight:500}
+.issueTabs{display:flex;gap:5px;flex-wrap:wrap;padding:0 18px 12px}
+#issuePanel .issueTabs button{border:0;gap:8px;font-size:13px;min-height:34px;padding:6px 11px;color:var(--mut)}
+#issuePanel .issueTabs button:hover{color:var(--ink);background:var(--bg)}
+#issuePanel .issueTabs button[aria-pressed=true]{background:var(--ink);color:var(--sheet)}
+.issueTabs b{font-variant-numeric:tabular-nums;font-weight:600}
+.issueLine{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(145px,1fr) 160px 211px;gap:16px;align-items:center;padding:13px 20px;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.issueHead{color:var(--mut);background:var(--bg);font-size:13px;padding-block:10px}
+.issueHead span:last-child{text-align:right}
+.issueLine strong{font-weight:600;font-size:15px}
+.issueLine small{display:block;color:var(--mut);font-size:13px;margin-top:3px}
+.issueNumber{font-weight:500;font-variant-numeric:tabular-nums}
+.issueNumber small{font-weight:400}
+.issueBadge{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:var(--acct)}
+.issueBadge:before{content:"";height:7px;width:7px;border-radius:50%;background:currentColor;flex:none}
+.issueBadge.qty{color:light-dark(#b22e33,#ff999d)}
+.issueBadge.template{color:light-dark(#265ca4,#8fbfff)}
+.issueBadge.check{color:light-dark(#825900,#fbc668)}
+.issueBadge.done{color:light-dark(#08654b,#6ddab4)}
+.issueAct,.issuePager{display:flex;justify-content:flex-end;align-items:center;gap:8px}
+#issuePanel .issueAct button,#issuePanel .issuePager button{min-height:34px;font-size:13px;font-weight:500;padding:6px 10px}
+#issuePanel .issueAct .issueMain{width:109px;background:var(--bg)}
+#issuePanel .issueAct button:hover{color:var(--acct)}
+.issuePager,.issueNone{border-top:1px solid var(--line);padding:12px 20px;color:var(--mut);font-size:14px}
+.issuePager span{margin-right:auto}
+.issueTitle{overflow-wrap:anywhere}
+.issueTitle strong{font-size:16px;font-weight:600}
+#projectDialog .issueConfirm span{display:flex;gap:10px;align-items:center;font-size:14px}
+.issueConfirm input{flex:none;width:18px;height:18px;min-height:18px}
+#issuePreview{color:var(--acct)}
+@media(max-width:900px){
+  .issueLine{grid-template-columns:minmax(0,1fr) minmax(142px,.75fr);gap:10px;padding:14px}
+  .issueHead{display:none}
+  .issueNumber{text-align:right}
+  .issueAct{flex-wrap:wrap;gap:6px}
+  #issuePanel>.dau,.issueTabs,.issuePager{padding-inline:14px}
+  #issuePanel .linkHint{margin-inline:14px}
+}
+@media(max-width:580px){
+  .issueLine{grid-template-columns:1fr auto;gap:10px}
+  .issueLine>div:first-child,.issueAct{grid-column:1/-1}
+  .issueNumber{text-align:left}
+  .issueAct button{flex:1}
+  #issuePanel .issueTabs{gap:4px}
+  #issuePanel .issueTabs button{padding:5px 7px;gap:5px}
+  #issuePanel h2{font-size:18px}
 }

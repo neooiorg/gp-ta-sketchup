@@ -124,3 +124,51 @@ async function checkToolbar(page){
   }
   await page.setViewportSize({width:1280,height:800});
 }
+
+test('unmeasured objects can be linked, reviewed and repriced without duplicate rows',{skip:!chromium||!process.env.GPTA_UI_TEST},async()=>{
+  const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+  try{
+    const page=await browser.newPage();
+    page.setDefaultTimeout(6000);
+    const project={ten:'Demo',kv:[{id:'g',ten:'Trệt'}],file:'test.skp',scene:0,rows:[],skip:['Trệt · B11','Trệt · B22']};
+    const docs={'projects/test':project};
+    const data=packet(),len=data.readUInt32LE(),meta=JSON.parse(data.subarray(4,4+len));
+    meta.bim['11']={type:'roof',area:3000000,level_id:'L2'};
+    meta.bim['22']={type:'ngoi_mai',tile_buy:181,level_id:'L2'};
+    data.fill(32,4,4+len);
+    Buffer.from(JSON.stringify(meta)).copy(data,4);
+    await page.route('**/api/gpta-projects',route=>{
+      for(const [k,v] of route.request().postDataJSON())docs[k]=v;
+      return route.fulfill({json:docs});
+    });
+    await page.route('**/api/project-preview',route=>route.fulfill({status:404,body:''}));
+    await page.route('**/api/skp',route=>route.fulfill({body:data}));
+    await page.goto('http://127.0.0.1:8768/?project=test#boc-khoi-luong');
+    const click=sel=>page.locator(sel).first().click();
+    const [chooser]=await Promise.all([page.waitForEvent('filechooser'),click('[data-action=linkScene]')]);
+    await chooser.setFiles({name:'test.skp',mimeType:'application/octet-stream',buffer:Buffer.from('test')});
+    await click('[data-action=issue3d]');
+    await page.locator('.rvInfo').getByText(/ID 11/).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(docs['projects/test'].rows.length,0);
+    await click('[data-action=issueFilter][data-row=price]');
+    await click('[data-action=issue]');
+    const submit=async()=>{
+      await page.locator('#projectDialog [name=accept]').check();
+      await click('#projectDialog [type=submit]');
+      await page.locator('#projectDialog').waitFor({state:'hidden'});
+    };
+    await submit();
+    assert.equal(docs['projects/test'].rows[0].unitCost,null);
+    await click('[data-action=issueFilter][data-row=price]');
+    await click('[data-action=issue]');
+    await page.locator('#projectDialog [name=rate]').fill('12000');
+    await submit();
+    const rows=docs['projects/test'].rows;
+    assert.equal(rows.length,1);assert.equal(rows[0].unitCost,12000);
+    assert.equal(rows[0].d.q,181);assert.deepEqual(rows[0].ids,['22']);
+    await page.reload();
+    await click('[data-action=issueFilter][data-row=done]');
+    assert.equal(await page.locator('#issuePanel .issueBadge.done').count(),1);
+  }finally{await browser.close()}
+});

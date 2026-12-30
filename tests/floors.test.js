@@ -54,3 +54,39 @@ test('legacy single floor and unchanged manual dimension overrides survive reimp
   const previous=[{...row,edited:true,sourceD:row.d,d:{...row.d,a:4}}];
   assert.equal(Measure.aisu(meta,zones,KQ,{file,previous}).rows[0].d.a,4);
 });
+
+test('legacy alerts link by object ID, including same-name roofs and tiles already allowed for cuts',()=>{
+  const meta=scene({
+    a:{type:'roof',area:1e7,level_id:'g'},b:{type:'roof',area:2e7,level_id:'g'},
+    c:{type:'lam_chan_nang',lam_count:38,lam_total_mm:79800,level_id:'g'},
+    d:{type:'ngoi_mai',tile_buy:181,tile_cut:27,tile_reused:22,level_id:'g'}
+  });
+  for(const part of meta.parts)if(['a','b'].includes(part[4]))part[0]='Mái 1 dốc';
+  const {skip,rows}=Measure.aisu(meta,ground,KQ);
+  assert.equal(rows.length,0);
+  const p={kv:ground,skip:skip.map(x=>x.label)};
+  const issues=Measure.matchIssues(p,{meta});
+  assert.deepEqual(issues.map(k=>k.id),['a','b','c','d']);
+  assert.deepEqual(issues.map(k=>k.q),[10,20,79.8,181]);
+  assert.deepEqual(issues.map(k=>k.dv),['m²','m²','m','viên']);
+  p.skip.pop();
+  assert.throws(()=>Measure.matchIssues(p,{meta}),/thay đổi/);
+});
+test('only closed ramp geometry gets a tentative volume',()=>{
+  const data=new ArrayBuffer(4+36*4);
+  new Float32Array(data,4).set([0,0,0, 0,1,0, 1,0,0, 0,0,0, 0,1,0, 0,0,1,
+                               0,0,0, 1,0,0, 0,0,1, 1,0,0, 0,1,0, 0,0,1]);
+  const check=n=>{
+    const skip=[{id:'1',type:'ramp',q:null}];
+    Measure.enrich(skip,{meta:{parts:[['Ramp','',n,[1,1,1,255],'1']]},data,len:0});
+    return skip[0].q;
+  };
+  assert.equal(check(12),.1667);
+  assert.equal(check(9),null);
+});
+test('project-specific rates are excluded until set, then included once',()=>{
+  const row={kind:'manual',issueKey:'skp:1',direct:true,d:{q:3},dv:'viên'};
+  const g={KQ,S:{},L:{ban:T=>({T})}};
+  assert.equal(Measure.price(row,g).total,undefined);
+  assert.equal(Measure.price({...row,unitCost:22000},g).total.T,66000);
+});

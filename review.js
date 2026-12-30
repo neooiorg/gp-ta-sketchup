@@ -32,6 +32,7 @@ async function fingerprint(file){
 }
 export async function rememberReview(pid,p,packet,file){
   if(!packet)return;
+  window.Measure.enrich(p.skip||[],packet);
   if(file)p.modelHash=await fingerprint(file);
   p.previewId=packet.previewId||null;
   return ()=>keep(pid,p,packet);
@@ -59,14 +60,14 @@ export async function restore(pid,p,online,signal){
 
 // Legacy rows have no file digest. Check original IDs, type and aggregate measurements,
 // including rows where the user has since overridden a dimension.
-function validate(meta,p,row){
+export function validate(meta,p,row){
   const ids=new Set(meta.parts.map(v=>String(v[4])));
   if(row.ids.some(id=>!ids.has(String(id))))throw Error('Thiếu đối tượng của dòng này trong cảnh đã chọn.');
   if(p.modelHash)return;
   const parts=window.Measure.aisu(meta,p.kv,new Map(),{file:p.file}).rows;
   const lookup=new Map(parts.flatMap(r=>r.ids.map(id=>[String(id),r.kind])));
   for(const r of p.rows){
-    if(!r.ids)continue;
+    if(!r.ids||r.issueKey)continue;
     const a=r.ids.map(id=>meta.bim[String(id)]);
     if(r.ids.some(id=>lookup.get(String(id))!==r.kind))throw Error('Mã đối tượng không khớp với bảng bóc.');
     const d=r.sourceD||r.d,near=(l,v)=>Math.abs(l-v)<1e-6;
@@ -313,6 +314,7 @@ export function attachReview(host,pid,p,row,readScene,online){
     }
     $('.rvEmpty').hidden=true;$('.rvReady').hidden=false;
     hint();change();
+    if(row.iso&&vp.has3D){iso.click();host.querySelector('[data-mode="near"]').click()}
     recent={pid,key:keyOf(p),packet};
   }
   retry.onclick=()=>picker.click();

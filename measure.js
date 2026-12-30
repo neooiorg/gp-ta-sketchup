@@ -47,8 +47,8 @@ window.Measure=(()=>{
   }
   function collect(parts,kv,KQ){
     const rows=new Map(),skip=[];
-    for(const {id,name,kind:k,d,zone=kv,note='',partition,review=false} of parts){
-      if(!fields[k]||!fields[k].every(i=>Number.isFinite(d[i])&&(i==='x'?d[i]>=0:d[i]>0))||!(calc({kind:k,d})[0]>0)){skip.push(name||String(id));continue}
+    for(const {id,name,kind:k,d,zone=kv,note='',partition,review=false,original,bim} of parts){
+      if(!fields[k]||!fields[k].every(i=>Number.isFinite(d[i])&&(i==='x'?d[i]>=0:d[i]>0))||!(calc({kind:k,d})[0]>0)){skip.push(issue(name||String(id),original!=null?id:null,zone,original??name??String(id),bim));continue}
       const {b,h,t}=d, dim=k==='col'||k==='beam'?{b,h}:k==='floor'||k==='wall'?{h:t}:{};
       const codes={col:[51,55],beam:[61,review?70:65],floor:[71,75],wall:[151,155],stair:[86,86],wood:[182,182],al:[183,183],win:[186,186]};
       const [start,end]=codes[k], codeOf=i=>'GPTA-'+(i>=151?'ARC-':'STR-')+String(i).padStart(3,'0');
@@ -157,6 +157,109 @@ window.Measure=(()=>{
     }
     return kept;
   }
+  // Keep a stable link to the original object, even when names repeat.
+  function issue(label,id,zone,name,p={}){
+    const type=p.stair_type==='ramp'||/^ramp\b/i.test(name)?'ramp':p.type||
+      (/^lam\s/i.test(name)?'lam_chan_nang':/^ngói:/i.test(name)?'ngoi_mai':/^mái /i.test(name)?'roof':/^cầu thang/i.test(name)?'stair':'other');
+    let q,dv,detail='',note='';
+    if(type==='lam_chan_nang'){
+      dv='m';q=p.lam_total_mm/1000;
+      const count=p.lam_count||name.match(/(\d+)\s*thanh/i)?.[1];
+      detail=count?count+' thanh':'';
+      note='Kiểm tra vật liệu lam. Nếu chọn mẫu tính theo m², nhập riêng diện tích phủ.';
+    }else if(type==='ngoi_mai'){
+      dv='viên';q=p.tile_buy||Number(name.match(/(\d+)\s*viên/i)?.[1]);
+      detail=p.tile_buy?'AISu · Số viên cần mua':q?'Theo tên đối tượng':'';
+      note='Số viên mua đã xét phần cắt và tận dụng. Kiểm tra vật tư có nằm trong giá lợp mái chưa.';
+    }else if(type==='roof'){
+      dv='m²';q=p.area/1e6;detail=p.vat_lieu_ten||'Diện tích mặt dốc';
+      note='Kiểm tra lớp mái và phạm vi công việc. Khi tính riêng tiền ngói, chỉ nhập chi phí còn lại.';
+    }else if(type==='ramp'||type==='stair'){
+      dv='m³';detail=type==='ramp'?'Ramp dốc':p.steps?p.steps+' bậc':'Cầu thang';
+      note='Chưa có thể tích bê tông AISu. Tách phần hoàn thiện trước khi xác nhận.';
+    }else note='Chọn đơn vị và nhập khối lượng đã kiểm tra.';
+    return {label,id,zone,name,type,dv,detail,note,q:Number.isFinite(q)&&q>0?q:null};
+  }
+  function issues(p){
+    return (p.skip||[]).map((entry,index)=>{
+      if(typeof entry!=='string')return entry;
+      const z=p.kv.find(k=>entry.startsWith(k.ten+' · '));
+      const name=(z?entry.slice(z.ten.length+3):entry).replace(/ · Thiếu thể tích bê tông$/,'');
+      return {...issue(entry,null,z?.id,name),legacy:index};
+    });
+  }
+  // Only a single closed, consistently wound shell may suggest ramp volume.
+  function rampVolume(a){
+    if(!a.length||a.length%9||a.length>180000)return null;
+    const edges=new Map(),vertices=new Set(),faces=[];
+    for(let i=0;i<a.length;i+=9){
+      const points=[i,i+3,i+6].map(j=>[a[j]-a[0],a[j+1]-a[1],a[j+2]-a[2]]);
+      const [x,y,z]=points,keys=points.map(v=>v.join(','));
+      const face={adj:[],v:x[0]*(y[1]*z[2]-y[2]*z[1])+x[1]*(y[2]*z[0]-y[0]*z[2])+x[2]*(y[0]*z[1]-y[1]*z[0])};
+      faces.push(face);
+      for(let k=0;k<3;k++){
+        const u=keys[k],v=keys[(k+1)%3],edge=u<v?u+'|'+v:v+'|'+u;
+        if(u===v||edges.get(edge)===null)return null;
+        vertices.add(u);
+        const other=edges.get(edge);
+        if(!other)edges.set(edge,{face,u});
+        else{
+          const sign=other.u===u?-1:1;
+          face.adj.push([other.face,sign]);other.face.adj.push([face,sign]);
+          edges.set(edge,null);
+        }
+      }
+    }
+    if(vertices.size-edges.size+faces.length!==2)return null;
+    // Earcut orients faces in projection. Orient neighbouring triangles consistently in 3D.
+    let sum=0;
+    faces[0].sign=1;
+    const queue=[faces[0]];
+    for(const face of queue){
+      if(face.adj.length!==3)return null;
+      sum+=face.sign*face.v;
+      for(const [next,d] of face.adj){
+        const sign=face.sign*d;
+        if(next.sign&&next.sign!==sign)return null;
+        if(!next.sign){next.sign=sign;queue.push(next)}
+      }
+    }
+    if(queue.length!==faces.length)return null;
+    return Math.round(Math.abs(sum)/6*1e4)/1e4||null;
+  }
+  function enrich(skip,{meta,len,data}){
+    const ramps=new Map(skip.filter(k=>k.type==='ramp'&&k.id).map(k=>[k.id,k]));
+    if(!ramps.size)return;
+    let off=len+4;
+    const pieces=new Map();
+    for(const [,,count,rgba,pid] of meta.parts){
+      const item=ramps.get(String(pid));
+      if(item&&rgba)pieces.set(item,pieces.has(item)?null:new Float32Array(data,off,count*3));
+      off+=count*12;
+    }
+    for(const [k,arr] of pieces){
+      const v=arr&&rampVolume(arr);
+      if(v){k.q=v;k.detail='Ước tính từ khối kín';k.note='Thể tích hình học của ramp. Xác nhận đây là phần bê tông và chưa gồm lớp hoàn thiện.'}
+    }
+  }
+  function matchIssues(p,packet){
+    const fresh=aisu(packet.meta,p.kv,new Map(),{file:p.file}).skip;
+    enrich(fresh,packet);
+    const byLabel=new Map();
+    for(const item of fresh){
+      if(!byLabel.has(item.label))byLabel.set(item.label,[]);
+      byLabel.get(item.label).push(item);
+    }
+    const result=issues(p).map(old=>{
+      const list=byLabel.get(old.label)||[];
+      const i=old.id?list.findIndex(x=>x.id===old.id):0;
+      const item=i>=0&&list.splice(i,1)[0];
+      if(!item)throw Error('Đối tượng không khớp với cảnh đã bóc. Kiểm tra lại phiên bản SKP.');
+      return item;
+    });
+    if(result.length!==fresh.length)throw Error('Số đối tượng cần kiểm tra đã thay đổi. Hãy chọn đúng phiên bản SKP.');
+    return result;
+  }
   function aisu(meta,zones=[],KQ,options={}){
     const {kv,byId}=levels(meta,zones,options);
     const prior=(options.previous||[]).filter(r=>r.ids&&r.edited);
@@ -175,7 +278,7 @@ window.Measure=(()=>{
       const review=kind==='beam';
       const note=[estimated,review?'Xác nhận dầm chính hoặc dầm phụ trước khi tính giá.':''].filter(Boolean).join(' ');
       const reason=p.type==='stair'&&!d.v?' · Thiếu thể tích bê tông':'';
-      parts.push({id,name:(ten?ten+' · ':'')+name+reason,kind,d,zone,note,partition:partitions.get(id),review});
+      parts.push({id,original:name,bim:p,name:(ten?ten+' · ':'')+name+reason,kind,d,zone,note,partition:partitions.get(id),review});
     }
     const {rows,skip}=collect(parts,kv[0]?.id,KQ);
     const kept=retainEdits(rows,prior);
@@ -195,6 +298,11 @@ window.Measure=(()=>{
   }
   function price(row,{KQ,S,L}){
     const [qty,formula,ts]=calc(row),o=KQ.get(row.code);
+    if(row.issueKey&&row.direct){
+      const T=row.unitCost;
+      if(!Number.isFinite(T)||T<=0)return {row,qty,formula,reason:'Thiếu đơn giá'};
+      return {row,qty,formula,r:{T},ban:L.ban(T,S.pg),total:L.ban(T*qty,S.pg)};
+    }
     if(!o||o.c.dv!==row.dv)return {row,qty,formula,reason:'Cần chọn lại mẫu GP–TA'};
     const edit=S.sua[row.code]||{};
     if(!row.ids&&row.kind!=='manual'){
@@ -206,5 +314,5 @@ window.Measure=(()=>{
     const ban=reason?null:L.ban(r.T,S.pg);
     return {row,o,r,qty,formula,reason,ban,total:ban?L.ban(r.T*qty,S.pg):null};
   }
-  return {uid,defaults,rowName,fmt:x=>fmt.format(x),labels,fields,calc,levels,aisu,other,price};
+  return {uid,defaults,rowName,fmt:x=>fmt.format(x),labels,fields,calc,levels,aisu,other,price,issues,enrich,matchIssues};
 })();

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
-import {attachReview,rememberReview,discardReview,restore} from './review.js';
+import {attachReview,rememberReview,discardReview,restore,validate} from './review.js';
 
 const root=document.querySelector('#skp'), $=s=>root.querySelector(s);
 root.innerHTML=`
@@ -206,6 +206,19 @@ async function readScene(file,i,signal){
   return {data,len,meta,previewId:res.headers.get('X-Model')};
 }
 window.discardReviewSKP=discardReview;
+window.linkSceneSKP=async(pid,p,file)=>{
+  if(file&&file.name!==p.file)throw Error('Chọn đúng tệp '+p.file+'.');
+  if(file&&(!file.size||file.size>(online?64000000:200000000)))throw Error('Tệp trống hoặc quá giới hạn '+(online?64:200)+' MB.');
+  const packet=file?await readScene(file,p.scene??-1):await restore(pid,p,online,new AbortController().signal);
+  if(!packet)return;
+  const next={...p,skip:[]};
+  const commit=await rememberReview(pid,next,packet,file);
+  if(file&&p.modelHash&&p.modelHash!==next.modelHash)throw Error('Phiên bản SKP không khớp.');
+  if(!file)next.modelHash=p.modelHash;
+  validate(packet.meta,p,{ids:p.rows.flatMap(r=>r.ids||[])});
+  next.skip=Measure.matchIssues(p,packet);
+  return {next,commit};
+};
 window.reviewSKP=(host,pid,p,row)=>attachReview(host,pid,p,row,readScene,online);
 function takeoff(){
   const packet=packetForReview,file=source;

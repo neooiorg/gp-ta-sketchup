@@ -113,6 +113,10 @@ window.Projects=(()=>{
   const canReview=(p,row)=>row.ids?.length&&/\.skp$/i.test(p.file);
   function editRow(row){
     const p=current(),id=pid;
+    if(row.issueKey){
+      const record=issueList(issueSource(p)).find(x=>x.row?.id===row.id);
+      if(record)return resolveIssue(record.i);
+    }
     const options=[...g.KQ.values()].filter(o=>o.c.dv===row.dv&&(row.ids||row.kind==='manual'||M.defaults(o)?.kind===row.kind)).sort((a,b)=>Number(b.c.f===g.KQ.get(row.code)?.c.f)-Number(a.c.f===g.KQ.get(row.code)?.c.f));
     form(row.pending?'Đối chiếu và xác nhận mẫu':'Sửa khối lượng và mẫu tính giá',`<label>Mẫu GP–TA (${esc(row.dv)})<select name="code">${options.map(o=>opt(o.c.id,title(o)+' · '+o.c.id,row.code)).join('')}</select></label><label>Khu vực<select name="zone">${zones(p,row.zone)}</select></label>${phase(g.KQ.get(row.code),row.phase)}<div class="dims">${inputs(row,row.dv)}</div><p class="mut sm">${esc(row.note)} ${row.kind!=='manual'?'Số đo dòng này được ưu tiên khi tính theo mẫu.':''}</p>${row.pending?'<label><span><input type="checkbox" name="accept"> Xác nhận sử dụng mẫu đã chọn</span></label>':''}`,'Lưu thay đổi',async fd=>{
       const d=readDims(fd,row.kind);
@@ -128,17 +132,22 @@ window.Projects=(()=>{
   }
   async function importRows({rows,skip,kv,kept=0},file,scene,owner,prepare){
     if(owner!==pid)return;
-    if(!rows.length)return notify('Chưa đo được cấu kiện phù hợp. Kiểm tra cảnh và thuộc tính mô hình.');
-    const p=current(),old=p.rows.filter(r=>r.ids);
+    if(!rows.length&&!skip?.length)return notify('Chưa đo được cấu kiện phù hợp. Kiểm tra cảnh và thuộc tính mô hình.');
+    const p=current(),old=p.rows.filter(r=>r.ids||r.issueKey);
     const apply=async()=>{
       if(owner!==pid)throw Error('Công trình đã thay đổi.');
       floor=stage=expanded='';
-      const next={...p,kv:kv||p.kv,rows:[...p.rows.filter(r=>!r.ids),...rows],file,scene,skip,modelHash:null,previewId:null};
+      const next={...p,kv:kv||p.kv,rows:[...p.rows.filter(r=>!r.ids&&!r.issueKey),...rows],file,scene,skip,modelHash:null,previewId:null};
       const commit=await prepare?.(owner,next);
+      if(next.modelHash&&next.modelHash===p.modelHash&&next.scene===p.scene){
+        const keys=new Set(skip.map(issueKey));
+        for(const r of old)if(r.issueKey&&keys.has(r.issueKey))next.rows.push(r);
+      }
       if(owner!==pid)throw Error('Công trình đã thay đổi.');
       await save(next,owner);
       commit?.();
-      location.hash='boc-khoi-luong';notify('Đã ghi '+rows.length+' dòng từ '+file+'.');
+      issuePage=0;issueFilter='';
+      location.hash='boc-khoi-luong';notify('Đã ghi '+rows.length+' dòng từ '+file+'.'+(skip.length?' Xem mục Đối tượng cần xử lý.':''));
     };
     if(!old.length)return apply();
     form('Cập nhật khối lượng mô hình',`<p>${esc(file)} có ${rows.length} dòng mới. Thay ${old.length} dòng mô hình hiện tại. Giữ được ${kept}/${old.filter(r=>r.edited).length} dòng đã sửa. Các chỉnh sửa không khớp sẽ bị thay thế. Các dòng thêm thủ công sẽ được giữ lại.</p>`,'Thay dòng mô hình',apply);
@@ -176,6 +185,10 @@ window.Projects=(()=>{
   }
   function details(x){
     const {row,r,o,ban,qty,formula,reason}=x;
+    if(row.direct&&row.issueKey)return `<div class="breakdown"><div class="dau"><h3>Đơn giá riêng của công trình</h3>
+      <div class="hang">${action('edit',ban?'Xem lại và sửa':'Nhập giá',row.id,'ch')}${action('remove','Xóa dòng',row.id,'warn')}</div></div>
+      <p>${esc(formula)} ${esc(row.dv)}${ban?' × '+cash(r.T)+' = '+cash(r.T*qty)+' trực tiếp · '+cash(x.total.truoc)+' trước VAT':' · Chưa có đơn giá, chưa cộng vào tổng.'}</p>
+      <p class="mut sm">Giá riêng không có phân tích hao phí theo định mức GP–TA.</p></div>`;
     const lines=r?.ct.filter(x=>!x.d.bo)||[];
     const visual=canReview(current(),row);
     return `<div class="breakdown"><div class="dau"><h3>Xem cách ra giá · ${esc(row.code)}</h3><div class="hang">${action('edit',visual?(row.pending?'Xem vị trí và xác nhận':'Xem vị trí và sửa'): 'Sửa khối lượng / mẫu',row.id,visual?'ch':'')}${action('remove','Xóa dòng',row.id,'warn')}</div></div>
@@ -187,6 +200,160 @@ window.Projects=(()=>{
       <p class="sm">Vật liệu ${cash(r.VL)} · Nhân công ${cash(r.NC)} · Máy ${cash(r.M)} · Trọn gói ${cash(r.TG)}</p>
       ${ban?`<p>Trực tiếp ${cash(r.T)} + quản lý ${cash(ban.ql)} + dự phòng ${cash(ban.dp)} + lợi nhuận ${cash(ban.ln)} = <b>${cash(ban.truoc)}/${esc(row.dv)}</b> trước VAT</p><p class="mut">Cả dòng sau VAT · ${cash(x.total.sau)}</p>`:''}
       <div class="hang">${[...r.thieu].map(id=>action('rate','Nhập giá '+esc(g.S.NL[id]?.ten||id),id)).join('')}</div>`:''}</div>`;
+  }
+  const issueStates={qty:'Thiếu khối lượng',check:'Cần kiểm tra',template:'Chưa chọn mẫu',price:'Thiếu giá',done:'Đã xử lý'};
+  const issueActions={qty:'Nhập số đo',check:'Kiểm tra',template:'Chọn mẫu',price:'Nhập giá',done:'Xem lại'};
+  const issueKey=(k,i)=>k.id!=null?'skp:'+k.id:'legacy:'+i;
+  let issueFilter='',issuePage=0,issueProject,issueDraft,linkBusy=false,folded=false;
+  const issueSource=p=>issueDraft?.p===p?issueDraft.next:p;
+  const quantityText=(q,dv)=>q?Number(q.toFixed(4)).toLocaleString('vi-VN',{maximumFractionDigits:4})+' '+dv:'—';
+  function issueList(p){
+    const rows=new Map(p.rows.filter(r=>r.issueKey).map(r=>[r.issueKey,r]));
+    return M.issues(p).map((k,i)=>{
+      const key=issueKey(k,i),row=rows.get(key)||rows.get('legacy:'+i),price=row&&M.price(row,g);
+      const status=row?(price.total?'done':row.pending?'check':'price'):
+        !k.q?'qty':k.type==='ramp'?'check':k.type==='ngoi_mai'?'price':'template';
+      return {k,i,key,row,status,price};
+    });
+  }
+  function issuePanel(p){
+    if(!p.skip?.length)return '';
+    if(issueProject!==pid){issueFilter='';issuePage=0;issueProject=pid;folded=false}
+    const source=issueSource(p),all=issueList(source),open=all.filter(x=>x.status!=='done');
+    const linked=all.every(x=>x.k.id!=null);
+    const skp=/\.skp$/i.test(p.file);
+    const needFile=skp&&(!linked||all.some(x=>x.k.type==='lam_chan_nang'&&!x.k.q));
+    const visible=all.filter(({k,row})=>!floor||(row?.zone||k.zone)===floor||(!row&&!k.zone));
+    const count=s=>visible.filter(x=>s?x.status===s:x.status!=='done').length;
+    const filters=['',...Object.keys(issueStates)].filter(s=>!s||count(s)||issueFilter===s);
+    const list=visible.filter(x=>issueFilter?x.status===issueFilter:x.status!=='done');
+    const limit=8,pages=Math.max(1,Math.ceil(list.length/limit));
+    issuePage=Math.min(issuePage,pages-1);
+    const tile=({k,i,row,status,price})=>{
+      const zone=p.kv.find(z=>z.id===(row?.zone||k.zone))?.ten;
+      const q=price?.qty??k.q,dv=row?.dv||k.dv;
+      const info=row?row.direct?'Đơn giá riêng':row.code:k.detail;
+      return `<div class="issueLine" role="row">
+        <div role="cell"><strong>${esc(k.name)}</strong><small>${esc(zone||'Chưa rõ tầng')}${k.id!=null?' · ID '+esc(k.id):' · #'+(i+1)}</small></div>
+        <div role="cell" class="issueNumber">${esc(quantityText(q,dv))}${info?'<small>'+esc(info)+'</small>':''}</div>
+        <div role="cell"><span class="issueBadge ${status}">${issueStates[status]}</span></div>
+        <div role="cell" class="issueAct">${k.id!=null&&skp?action('issue3d','Xem 3D',i):''}${action('issue',issueActions[status],i,'issueMain')}</div>
+      </div>`;
+    };
+    return `<section id="issuePanel" aria-label="Đối tượng cần xử lý">
+      <div class="dau"><div><h2>Đối tượng cần xử lý <span>${open.length}</span></h2>
+        <p class="mut sm">${all.length-open.length}/${all.length} đã xử lý trong mô hình · Chỉ cộng vào tổng khi đã xác nhận và đủ giá.</p></div>
+        <div class="hang">${needFile?'<button type="button" data-action="linkScene" '+(linkBusy?'disabled':'')+'>'+(linkBusy?'Đang đối chiếu…':'Ghép tệp SKP')+'</button>':''}
+        <button type="button" data-action="collapseIssues" aria-expanded="${!folded}" aria-controls="issueBody">${folded?'Mở bảng':'Thu gọn'}</button></div></div>
+      <div id="issueBody" ${folded?'hidden':''}>
+      ${needFile?`<p class="linkHint">Ghép <b>${esc(p.file)}</b> để xem vị trí và bổ sung số đo. Giữ nguyên các dòng đã bóc.${db.local?'':' Cảnh 3D sẽ được lưu trên web dùng chung.'}</p>`:''}
+      <div class="issueTabs" aria-label="Lọc trạng thái">${filters.map(s=>`<button type="button" data-action="issueFilter" data-row="${s}" aria-pressed="${s===issueFilter}">${issueStates[s]||'Cần xử lý'} <b>${count(s)}</b></button>`).join('')}</div>
+      ${list.length?`<div class="issueTable" role="table" aria-label="Đối tượng theo trạng thái">
+        <div class="issueLine issueHead" role="row"><span role="columnheader">Cấu kiện / Khu vực</span><span role="columnheader">Khối lượng</span><span role="columnheader">Trạng thái</span><span role="columnheader">Thao tác</span></div>
+        ${list.slice(issuePage*limit,(issuePage+1)*limit).map(tile).join('')}</div>`:
+        '<p class="issueNone">Không còn đối tượng trong bộ lọc này.</p>'}
+      ${pages>1?`<div class="issuePager"><span>${issuePage*limit+1}–${Math.min(list.length,(issuePage+1)*limit)} / ${list.length} đối tượng</span>
+        <button type="button" data-action="issuePrev" ${issuePage?'':'disabled'}>Trước</button><button type="button" data-action="issueNext" ${issuePage+1<pages?'':'disabled'}>Sau</button></div>`:''}
+      </div>
+    </section>`;
+  }
+  function refreshIssues(){
+    const panel=$('#issuePanel');
+    if(panel)panel.outerHTML=issuePanel(current());
+  }
+  async function linkScene(file){
+    const p=current(),owner=pid;
+    if(!window.linkSceneSKP||linkBusy)return;
+    linkBusy=true;
+    refreshIssues();
+    try{
+      const found=await window.linkSceneSKP(owner,p,file);
+      if(!found||current()!==p||owner!==pid)return;
+      const {next,commit}=found;
+      next.rows=next.rows.map(row=>{
+        if(!row.issueKey?.startsWith('legacy:'))return row;
+        const i=Number(row.issueKey.slice(7)),k=next.skip[i];
+        return k?{...row,issueKey:issueKey(k,i),ids:[k.id]}:row;
+      });
+      if(file){
+        await save(next,owner);
+        commit();
+        notify('Đã ghép cảnh 3D. Giữ nguyên '+p.rows.length+' dòng hiện có.');
+      }else issueDraft={p,next};
+    }catch(e){if(file)notify(e.message||'Không ghép được tệp SKP.')}
+    finally{linkBusy=false;refreshIssues()}
+  }
+  function pickScene(){
+    const file=document.createElement('input'),owner=current();
+    file.type='file';file.accept='.skp';
+    file.onchange=()=>{if(file.files[0]&&current()===owner)linkScene(file.files[0])};
+    file.click();
+  }
+  function resolveIssue(index,iso=false){
+    const original=current(),p=issueSource(original),owner=pid;
+    const record=issueList(p)[index];if(!record)return;
+    const {k,key,row}=record;
+    const units=[...new Set([row?.dv,k.dv,'m³','m²','m','viên','cái','kg','bộ',...[...g.KQ.values()].map(o=>o.c.dv)].filter(Boolean))];
+    const qty=row?.d.q??k.q;
+    const viewRow=k.id!=null&&/\.skp$/i.test(p.file)?{ids:[k.id],zone:k.zone,name:k.name,iso}:null;
+    const defaultPhase=['ramp','stair'].includes(k.type)?'Phần thô':'Hoàn thiện cơ bản';
+    const money=x=>x?String(+x.toFixed(6)).replace('.',','):'';
+    const direct='@direct';
+    form('Đối chiếu cấu kiện',`<div class="issueTitle"><strong>${esc(k.name)}</strong><p class="mut sm">${esc([k.detail,k.q?'Gợi ý '+quantityText(k.q,k.dv):'Chưa có số đo'].filter(Boolean).join(' · '))}</p></div>
+      <p class="sm">${esc(k.note)}</p>
+      <div class="dims"><label>Khu vực<select name="zone">${zones(p,row?.zone||k.zone)}</select></label>${phase(null,row?.phase||defaultPhase)}</div>
+      <div class="dims"><label>Khối lượng<input required name="q" inputmode="decimal" placeholder="Nhập số đo" value="${money(qty)}"></label>
+      <label>Đơn vị<select name="dv">${units.map(u=>opt(u,u,row?.dv||k.dv)).join('')}</select></label></div>
+      <label>Cách tính giá<select name="code" required></select></label>
+      <label id="issueRate"><span></span><input name="rate" inputmode="decimal" placeholder="Để trống nếu chưa có giá" value="${money(row?.unitCost)}"></label>
+      <p class="mut sm" id="issuePreview" aria-live="polite"></p>
+      <label class="issueConfirm"><span><input type="checkbox" required name="accept"> Tôi đã kiểm tra khối lượng, đơn vị và phạm vi tính giá.</span></label>`,
+      row?'Lưu thay đổi':'Ghi vào bảng bóc',async fd=>{
+        if(owner!==pid||current()!==original)throw Error('Dữ liệu đã thay đổi. Hãy mở lại dòng này.');
+        const next=makeRow(fd);
+        if(!fd.has('accept'))throw Error('Hãy xác nhận các thông số.');
+        if(next.ids&&p.rows.some(r=>r.id!==next.id&&r.ids?.some(id=>String(id)===k.id)))throw Error('Đối tượng đã có trong bảng bóc.');
+        const rows=row?p.rows.map(r=>r.id===row.id?next:r):[...p.rows,next];
+        const priced=M.price(next,g);
+        issueFilter='';expanded='';stage='';
+        if(floor)floor=next.zone;
+        await save({...p,rows},owner);
+        notify(priced.total?'Đã tính vào bảng bóc.':'Đã lưu khối lượng. Chưa cộng tiền vì còn thiếu giá.');
+      },viewRow);
+    const f=dialog.querySelector('form'),el=f.elements,code=el.namedItem('code'),unit=el.namedItem('dv');
+    const rate=el.namedItem('rate'),input=el.namedItem('q');
+    const id=row?.id||uid();
+    function makeRow(fd){
+      const selected=fd.get('code'),isDirect=selected===direct,dv=fd.get('dv');
+      const q=number(fd,'q');
+      if(['viên','cái','bộ'].includes(dv)&&!Number.isSafeInteger(q))throw Error('Số lượng phải là số nguyên.');
+      const unitCost=isDirect&&fd.get('rate')?.trim()?Number(fd.get('rate').trim().replace(',','.')):null;
+      if(unitCost!=null&&(!Number.isFinite(unitCost)||unitCost<=0||!Number.isFinite(unitCost*q)))throw Error('Đơn giá phải là số dương.');
+      if(!isDirect&&g.KQ.get(selected)?.c.dv!==dv)throw Error('Chọn mẫu cùng đơn vị đo.');
+      return {id,issueKey:key,...(k.id!=null?{ids:[k.id]}:{}),zone:fd.get('zone'),name:k.name,phase:fd.get('phase'),
+        kind:'manual',d:{q},dv,direct:isDirect,unitCost,code:isDirect?'GIÁ RIÊNG':selected,edited:true,
+        note:'Đã xác nhận khối lượng. '+(isDirect?'Đơn giá trực tiếp riêng của công trình.':'Theo mẫu GP–TA.')};
+    }
+    function preview(){
+      const own=code.value===direct;
+      $('#issueRate').hidden=!own;rate.disabled=!own;
+      try{
+        const x=M.price(makeRow(new FormData(f)),g);
+        $('#issuePreview').textContent=x.total?cash(x.total.truoc)+' trước VAT · Đã tính các khoản cộng theo cấu hình.':
+          (own?'Chưa có giá. Có thể lưu khối lượng trước và nhập giá sau.':x.reason);
+      }catch(err){$('#issuePreview').textContent=err.message}
+    }
+    function list(reset){
+      const dv=unit.value;
+      const rank=o=>/lam/i.test(o.ten)&&k.type==='lam_chan_nang'||/cầu thang/i.test(o.ten)&&k.type==='stair'||/lợp mái/i.test(o.ten)&&k.type==='roof';
+      const options=[...g.KQ.values()].filter(o=>o.c.dv===dv).sort((a,b)=>Number(rank(b))-Number(rank(a)));
+      const chosen=reset||!row||row.direct?direct:row.code;
+      code.innerHTML=opt(direct,'Nhập giá riêng cho công trình',chosen)+options.map(o=>opt(o.c.id,title(o)+' · '+o.c.id,chosen)).join('');
+      if(reset){input.value=dv===k.dv?money(k.q):'';rate.value=''}
+      $('#issueRate span').textContent='Đơn giá trực tiếp (đ/'+dv+')';
+      preview();
+    }
+    unit.onchange=()=>list(true);code.onchange=preview;f.oninput=preview;list(false);
   }
   function renderBill(p){
     const {all,list,sum,missing}=bill(p);
@@ -204,13 +371,15 @@ window.Projects=(()=>{
       <div class="summary">${[['Trực tiếp',sum.T],['Giá vốn',sum.von],['Trước VAT',sum.truoc],['Sau VAT '+g.S.pg.vat+'%',sum.sau]].map(([t,x])=>`<div><span>${esc(t)}</span><strong>${has?cash(x):'—'}</strong></div>`).join('')}</div>
       <div><p class="${missing?'warn':'mut'}">${missing?`Tạm tính ${list.length-missing}/${list.length} dòng. Còn ${missing} dòng thiếu giá hoặc chờ kiểm tra. `:''}</p>
       ${has?`<p>Lợi nhuận ${cash(sum.ln)} · Biên lợi nhuận ${g.so(sum.ln/sum.truoc*100)}%</p>`:''}<p class="mut sm">Đơn giá bán trước VAT theo GP–TA, có thể gồm giá tham khảo. Bấm vào dòng để xem công thức, thay mẫu hoặc bổ sung giá.</p></div>
-      ${p.skip?.length?`<details><summary class="warn">${p.skip.length} đối tượng chưa đo được trong toàn mô hình</summary>${esc(p.skip.join(' · '))}</details>`:''}
+      ${issuePanel(p)}
       ${p.kv.map(k=>{
         const rows=list.filter(x=>x.row.zone===k.id);if(!rows.length)return '';
         return `<div class="zone"><div class="dau"><h2>${esc(k.ten)}</h2><span>${rows.length} dòng · ${subtotal(rows)}</span></div><div class="billLine headings"><span>Cấu kiện</span><span>Khối lượng</span><span>Đơn giá</span><span>Thành tiền</span><span></span></div>${rows.map(item).join('')}</div>`;
       }).join('')}
       ${list.length?'':'<p>Chưa có dòng nào trong phần này. Nhập mô hình hoặc mở một mẫu GP–TA rồi chọn <b>Thêm vào công trình</b>.</p>'}`;
     $('#billFloor').onchange=e=>{floor=e.target.value;expanded='';draw()};
+    if(p.skip?.length&&typeof p.skip[0]==='string'&&issueDraft?.p!==p&&window.linkSceneSKP&&
+        (db.local||p.previewId)&&/\.skp$/i.test(p.file))linkScene();
     if(locate&&pid===deepLink.get('project')&&window.reviewSKP){
       const row=p.rows.find(r=>r.id===locate);
       locate=null;
@@ -244,6 +413,14 @@ window.Projects=(()=>{
     if(a==='add')add(id);
     if(a==='new')projectForm();
     if(a==='cancel')dialog.close();
+    if(a==='issue'||a==='issue3d')resolveIssue(Number(id),a==='issue3d');
+    if(a==='linkScene')pickScene();
+    if(a==='collapseIssues'){folded=!folded;refreshIssues();$('#issuePanel [data-action=collapseIssues]')?.focus({preventScroll:true})}
+    if(a==='issueFilter'){issueFilter=id;issuePage=0;refreshIssues()}
+    if(a==='issueNext'||a==='issuePrev'){
+      issuePage+=a==='issueNext'?1:-1;refreshIssues();
+      $('#issuePanel')?.scrollIntoView({block:'start'});
+    }
     if(a==='stage'){stage=id;expanded='';draw()}
     if(a==='expand'){expanded=expanded===id?'':id;draw()}
     if(a==='edit')editRow(row);
@@ -269,7 +446,7 @@ window.Projects=(()=>{
       for(const {row:r,o,r:cost,qty,formula,reason,ban,total} of list){
         const zone=p.kv.find(k=>k.id===r.zone)?.ten;
         const i=main.addRow([zone,r.name||o?.ten,r.code,o?.c.qc,formula,qty,r.dv,ban?.T,ban?.truoc,total?.truoc,total?.sau,[reason,r.note].filter(Boolean).join(' · ')]).number;
-        if(!cost)continue;
+        if(!cost||r.direct)continue;
         for(const {d,r:t} of cost.ct)if(!d.bo)tasks.addRow([i,r.code,d.o,g.task(d),qty*t.q,g.unit(d),t.thieu.length||t.loi?null:qty*t.T,t.loi||t.thieu.join(', '),zone]);
         for(const h of g.L.gomNguonLuc(cost)){const n=g.S.NL[h.id];hp.addRow([i,r.code,h.id,n?.ten,qty*h.q,n?.dv,h.g,h.g==null?null:h.tien*qty,n?.tt,zone])}
       }
